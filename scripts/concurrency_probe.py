@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Measure one RTX 5090 window arm; run unchanged against C1 and C2 and compare receipts.
 
-Run on the appliance beside engine_window_compare.py (Python 3.12, stdlib only):
+Run on the appliance beside engine_window_compare.py and _probe_request_options.py
+(Python 3.12, stdlib only):
   python3 concurrency_probe.py --arm C2 --api-key-file ~/services/ninfer-5090/secrets/api_key \
     --scenario decode_pair --repeat 3 --receipt c2-decode-pair.json
 
@@ -16,6 +17,9 @@ sizes use engine_window_compare's word-count estimate, not a tokenizer; usage is
 the authoritative size. --long-fixture accepts its chat-messages JSON fixture and
 replaces only the long B input in the two prefill scenarios. Other long workloads
 keep their distinct ledgers, and fanout keeps fleet_probe's exact construction.
+--request-options-json takes a JSON object of fields for every streaming Responses
+request. Omit it to keep the frozen request wire; supplied options are recorded
+verbatim in canonical JSON in the receipt, so do not include sensitive values.
 
 TTFT starts at submit and ends at the first text OR reasoning delta, never at
 response.created. Delta gaps are inter-output-event latency: an SSE delta can
@@ -58,6 +62,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _probe_request_options import add_request_options_argument, request_options_binding  # noqa: E402
 from engine_window_compare import (  # noqa: E402
     DECODE_PROMPT, FILLER, RESUME_OUTPUT_TOKENS, now, session_digest, usage_of,
 )
@@ -214,6 +219,8 @@ def stream_request(args: argparse.Namespace, api_key: str, spec: dict[str, Any],
                "ninfer_session": spec["session"], "ninfer_request_id": record["request_sha256"]}
     if spec.get("previous"):
         payload["previous_response_id"] = spec["previous"]
+    if args.request_options_json:
+        payload.update(args.request_options_json)
     data = json.dumps(payload).encode()
     secrets = (api_key, *input_strings(spec["input"]))
     text_hash, reasoning_hash = hashlib.sha256(), hashlib.sha256()
@@ -398,14 +405,18 @@ class ProbeFailure(Exception):
 class Probe:
     def __init__(self, args: argparse.Namespace, api_key: str, receipt: dict[str, Any]) -> None:
         self.args, self.api_key, self.receipt = args, api_key, receipt
+        self.options_binding = request_options_binding(args.request_options_json, api_key)
         self.result: dict[str, Any] = {}
         self.resume_sessions = (json.loads(args.resume_from.read_text(encoding="utf-8"))["sessions"]
                                 if args.resume_from else None)
         self.fixture = fixture_input(args.long_fixture) if args.long_fixture else None
 
     def save(self) -> None:
+        document = redact(self.receipt, (self.api_key,))
+        if self.options_binding is not None:
+            document["request_options"] = self.options_binding
         self.args.receipt.parent.mkdir(parents=True, exist_ok=True)
-        self.args.receipt.write_text(json.dumps(redact(self.receipt, (self.api_key,)), indent=2) + "\n", encoding="utf-8")
+        self.args.receipt.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
     def spec(self, label: str, text: Any, tokens: int, session: str | None = None,
              previous: str | None = None, **options: Any) -> dict[str, Any]:
@@ -659,6 +670,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--vram-cmd", metavar="CMD", help="shell command printing one GPU's used MiB; sampled every second")
     parser.add_argument("--log-cmd", metavar="CMD", help="shell command printing request JSONL after the run")
     parser.add_argument("--fail-fast", action="store_true")
+    add_request_options_argument(parser)
     args = parser.parse_args(argv)
     if args.model is None:
         from client_acceptance import documented_model_id
@@ -686,7 +698,8 @@ def main(argv: list[str] | None = None) -> int:
     receipt: dict[str, Any] = {
         "artifact_type": "omp_ninfer_concurrency_probe", "schema_version": 1, "tool": "concurrency_probe",
         "started_utc": utc(), "finished_utc": None,
-        "arguments": {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
+        "arguments": {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
+                      if key != "request_options_json"},
         "identity": {"operator": redact(json.loads(args.identity_json.read_text(encoding="utf-8")), (api_key,), external=True)
                      if args.identity_json else None},
         "scenarios": [], "sessions": {},

@@ -4,11 +4,12 @@
 Sends the same code-writing instruction behind 0 to about 120K tokens of an unrelated document,
 continues the conversation at one of those lengths so the server can reuse its prefix, and can
 run two requests decoding together. Every prompt starts with its own nonce, so no request reuses
-another's prefix except the continuation. Requests are plain Chat Completions at temperature 0
-with thinking off and no session identity, which the shipped runtime and upstream NInfer both
-accept; one receipt per arm compares speculative backends on one binary, or runtimes on one
-workload. Timings, acceptance and the server's startup capacities come from its own request-log
-JSONL; outputs are recorded as SHA-256 only.
+another's prefix except the continuation. The frozen request wire uses plain Chat Completions
+at temperature 0 with thinking off and no session identity, which the shipped runtime and upstream
+NInfer both accept. --request-options-json takes a JSON object of fields for every Chat Completions
+request; omit it to keep the frozen wire. One receipt per arm compares speculative backends on one
+binary, or runtimes on one workload. Timings, acceptance and the server's startup capacities come
+from its own request-log JSONL; outputs are recorded as SHA-256 only.
 
 Example (on the appliance, against a window container on 127.0.0.1:18099):
   python3 speculative_decode_probe.py --arm up-d44ab584-df2k7 --base-url http://127.0.0.1:18099 \
@@ -31,6 +32,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+from _probe_request_options import add_request_options_argument, request_options_binding
 
 # The fixture's rendered prompt is 130,048 tokens (EXP-048); its document is English prose.
 FIXTURE_PROMPT_TOKENS = 130048
@@ -70,9 +73,11 @@ def prompt(document: str, chars_per_token: float, context_tokens: int, nonce: st
 
 
 def chat(base_url: str, api_key: str, model: str, messages: list[dict[str, str]],
-         max_tokens: int, timeout: float) -> dict[str, Any]:
+         max_tokens: int, timeout: float, *, request_options: dict[str, Any] | None = None) -> dict[str, Any]:
     payload = {"model": model, "messages": messages, "max_completion_tokens": max_tokens,
                "temperature": 0, "reasoning_effort": "none"}
+    if request_options:
+        payload.update(request_options)
     request = urllib.request.Request(
         base_url.rstrip("/") + "/v1/chat/completions", data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
@@ -164,20 +169,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=1800.0, help="per request, seconds")
     parser.add_argument("--log-cmd", required=True, help="shell command printing the arm's request JSONL")
     parser.add_argument("--identity-json", type=Path)
-    parser.add_argument("--receipt", required=True, type=Path)
+    # Preserve the previously unique argparse abbreviations now that --request-* also exists.
+    parser.add_argument("--receipt", "--re", "--r", required=True, type=Path)
+    add_request_options_argument(parser)
     args = parser.parse_args(argv)
     contexts = [int(value) for value in args.contexts.split(",") if value.strip()]
     if args.continuation_context >= 0 and args.continuation_context not in contexts:
         parser.error("--continuation-context must be one of --contexts, or -1")
 
     api_key = args.api_key_file.read_text(encoding="utf-8").strip()
+    binding = request_options_binding(args.request_options_json, api_key)
     document = document_text(args.long_fixture)
     chars_per_token = len(document) / FIXTURE_PROMPT_TOKENS
     since_ms = int(time.time() * 1000)
     steps: list[dict[str, Any]] = []
 
     def run(label: str, messages: list[dict[str, str]], max_tokens: int) -> dict[str, Any]:
-        outcome = {"step": label, **chat(args.base_url, api_key, args.model, messages, max_tokens, args.timeout)}
+        outcome = {"step": label, **chat(args.base_url, api_key, args.model, messages, max_tokens, args.timeout,
+                                         request_options=args.request_options_json)}
         printable = {key: value for key, value in outcome.items() if key != "text"}
         print(f"{label:>24}: {json.dumps(printable)}", flush=True)
         steps.append(outcome)
@@ -199,7 +208,8 @@ def main(argv: list[str] | None = None) -> int:
         def pair_request(index: int) -> None:
             messages = [{"role": "user", "content": prompt(document, chars_per_token, 0, secrets.token_hex(8))}]
             outcome = {"step": f"pair-{index}", **chat(args.base_url, api_key, args.model, messages,
-                                                        args.pair_tokens, args.timeout)}
+                                                       args.pair_tokens, args.timeout,
+                                                       request_options=args.request_options_json)}
             with lock:
                 results.append(outcome)
 
@@ -246,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
         "pair": pair,
         "raw_prompts_outputs_or_secrets_included": False,
     }
+    if binding is not None:
+        receipt["request_options"] = binding
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     args.receipt.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     failed = [outcome["step"] for outcome in steps if outcome.get("http_status") != 200]
