@@ -1,14 +1,14 @@
 # OMP NInfer — canonical facts
 
-Updated: 2026-11-17 · Published release: v0.20.0 (2026-11-17) · stock Oh My Pi 18.20.2
+Updated: 2026-12-05 · Published release: v0.21.0 (2026-12-05) · stock Oh My Pi 19.4.4
 
 Oh My Pi (coding-agent client) → OMP NInfer (qualified appliance and release layer) → NInfer
 (inference engine) → Qwen3.8 27B (served model).
 
 **Qualified on RTX 5090 · 4090 · 3090**, bound to the exact profiles in
-[`releases/v0.20.0/manifest.json`](../releases/v0.20.0/manifest.json).
+[`releases/v0.21.0/manifest.json`](../releases/v0.21.0/manifest.json).
 [Get started](QUICKSTART.md) ·
-[Download v0.20.0](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.20.0)
+[Download v0.21.0](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.21.0)
 
 ## What it is
 
@@ -46,33 +46,34 @@ See the [decision guide](DECISION_GUIDE.md) for the side-by-side comparison.
 
 ## Current release
 
-Published release **v0.20.0** (2026-11-17) is GitHub `Latest` and supersedes `v0.19.0`
-(2026-11-13). It pins unmodified upstream Oh My Pi **18.20.2**
-([18.20.0→18.20.2 review](measurements/2026-11-16-omp-18202-client-upgrade-review.json)) and one
-shared model container (`qwen3_8_27b-v3.ninfer`, SHA-256 `81f924d4`) across all three lanes. All
-three runtimes are built from one NInfer source, `ca4c3917`.
-Release authority: [`releases/v0.20.0/manifest.json`](../releases/v0.20.0/manifest.json) ·
-[`releases/v0.20.0/NINFER_RELEASE_NOTES.md`](../releases/v0.20.0/NINFER_RELEASE_NOTES.md) ·
+Published release **v0.21.0** (2026-12-05) is GitHub `Latest` and supersedes `v0.20.0`
+(2026-11-17). It updates unmodified upstream Oh My Pi from **18.20.2** to **19.4.4**
+([18.20.2→19.4.4 review](measurements/2026-12-05-omp-1944-client-upgrade-review.json)) and carries
+all three GPU runtimes (built from one NInfer source, `ca4c3917`), the shared model container
+(`qwen3_8_27b-v3.ninfer`, SHA-256 `81f924d4`), and their serving configurations unchanged from
+`v0.20.0`.
+Release authority: [`releases/v0.21.0/manifest.json`](../releases/v0.21.0/manifest.json) ·
+[`releases/v0.21.0/NINFER_RELEASE_NOTES.md`](../releases/v0.21.0/NINFER_RELEASE_NOTES.md) ·
 [`COMPATIBILITY.md`](COMPATIBILITY.md).
 
 ### Components
 
 | Component | Release tag | Source | Artifacts | Profile and configuration |
 | --- | --- | --- | --- | --- |
-| Oh My Pi client | `v18.20.2` (release `445558988`) | [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi) `7c49c11aa5bbaf3f418406583096168ad5b8c6dc`, tree `bc176229265a781c3b502673566328bcb473466c` | Unmodified upstream binaries for macOS arm64 (preview), Windows x64, and Linux x64 (WSL2 live evidence) | Per-model `compat.statefulResponses: true`, `tokenizer: qwen3` on `q38-ninfer`, fail-closed config |
+| Oh My Pi client | `v19.4.4` (release `469595507`) | [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi) `a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree `f83adc2b5f70f65be432be8fffb2fdc18a0bf31c` | Unmodified upstream binaries for macOS arm64 (preview), Windows x64, and Linux x64 (WSL2 live evidence) | Per-model `compat.statefulResponses: true`, `tokenizer: qwen3` on `q38-ninfer`, fail-closed config |
 | RTX 5090 runtime | `v0.7.0-qwen38-5090-beta.9`; source tag `v0.7.0-qwen38-5090-source.9`; image receipt `v0.7.0-qwen38-5090-runtime-beta.9` (`cabb3a3d`) | [`alphastorm/ninfer`](https://github.com/alphastorm/ninfer) `ca4c39179921e85defa9141db5fff7c2b05d7136` on `Neroued/ninfer` `64d10fbf`: fork `main` `8d0018ac` plus forks [#131](https://github.com/alphastorm/ninfer/pull/131), [#132](https://github.com/alphastorm/ninfer/pull/132), [#133](https://github.com/alphastorm/ninfer/pull/133), [#134](https://github.com/alphastorm/ninfer/pull/134), [#135](https://github.com/alphastorm/ninfer/pull/135), and [#137](https://github.com/alphastorm/ninfer/pull/137) | OCI image `dc89893b` on base `28857182`, archive `4ada5a1a` (580,025,682 B), server `06c73e98`, SPDX `5d99c9a3`, source archive `3bcfa8ff` (12,915,939 B) | `qwen38-5090-v0.13.0`, config `751d22dc` |
 | RTX 4090 runtime | `v0.8.0-qwen38-4090-beta.5` | [`alphastorm/ninfer`](https://github.com/alphastorm/ninfer) `ca4c3917` on `Neroued/ninfer` `64d10fbf`, the RTX 5090 runtime's source | Package `89f14b7b` (992,174,594 B), server `61e24366`, SPDX `e3abf901`, CycloneDX `02a11aeb` | `qwen38-4090-native-v0.8.0-beta.5`, build profile `native-v0.8.0-beta.5-rtx4090`, public config `0851d979` |
 | RTX 3090 runtime | `v0.8.0-qwen38-3090-beta.5` | [`alphastorm/ninfer`](https://github.com/alphastorm/ninfer) `ca4c3917` on `Neroued/ninfer` `64d10fbf`, the RTX 5090 runtime's source | Package `873bbba3` (1,011,129,509 B), server `2734d0e2`, SPDX `9a5f055b`, CycloneDX `3f070389` | `qwen38-3090-native-v0.8.0-beta.5`, build profile `native-v0.8.0-beta.5-tc-rtx3090`, public config `af98423f` |
 | Model | Container version 3 (`qwen3_8_27b-v3.ninfer`) | [`neroued/Qwen3.8-27B-NInfer`](https://huggingface.co/neroued/Qwen3.8-27B-NInfer) revision `1cbd84e7` | `81f924d4` (20,437,521,664 B) | Single `components.model` shared across all three lanes |
 
 Client assets pinned in
-[`client-components.json`](../releases/v0.20.0/qualification/client-components.json):
+[`client-components.json`](../releases/v0.21.0/qualification/client-components.json):
 
 | Asset name | SHA-256 prefix | Byte count |
 | --- | --- | ---: |
-| `omp-darwin-arm64` | `e2de0974` | 224,277,648 |
-| `omp-windows-x64.exe` | `6dbb8ac3` | 252,504,064 |
-| `omp-linux-x64` | `f34cfa57` | 288,860,336 |
+| `omp-darwin-arm64` | `6a1e00c7` | 292,505,904 |
+| `omp-windows-x64.exe` | `1d45dcd2` | 321,485,568 |
+| `omp-linux-x64` | `4dd0a996` | 316,377,264 |
 
 ### Lanes and limits
 
@@ -94,7 +95,7 @@ Client assets pinned in
 | Power | — | 450 W owner baseline | 350 W serving cap (370 W restored on stop) |
 | Speculative decoding | DFlash2, draft window 7 (`K=7`, `--lm-head-draft`) | DFlash2, draft window 7 (`K=7`, `artifact-default` proposal, `Q4_G64_FP16` draft MLP, host-mapped token embedding; small-T tensor-core verify, `Group64` A8, and FP32 head logits off) | DFlash2, draft window 7 (`K=7`, `artifact-default` proposal, `Q4_G64_FP16` draft MLP, host-mapped token embedding; `sm_86` small-T tensor-core verify at `T=8/16`; `Group64` A8 and FP32 head logits off) |
 | Modalities | Vision, text, typed tools, JSON-schema output, preserved thinking | Text, typed tools, JSON-schema output, preserved thinking (no vision) | Text, typed tools, JSON-schema output, preserved thinking (no vision) |
-| Checkpoint store | Host `checkpoints-v020` mounted at `/checkpoints-v013` (schema 3, `--session-checkpoint-require-origin-auth`) | `cache/<release-instance-id>/session-checkpoints-v3` (`qwen38-4090-native-v0.8.0-beta.5-ca4c39179921`, schema 3, `--session-checkpoint-require-origin-auth`) | `cache/<release-instance-id>/session-checkpoints-v3` (`qwen38-3090-native-v0.8.0-beta.5-ca4c39179921`, schema 3, `--session-checkpoint-require-origin-auth`) |
+| Checkpoint store | Host `checkpoints-v021` mounted at `/checkpoints-v013` (schema 3, `--session-checkpoint-require-origin-auth`) | `cache/<release-instance-id>/session-checkpoints-v3` (`qwen38-4090-native-v0.8.0-beta.5-ca4c39179921`, schema 3, `--session-checkpoint-require-origin-auth`) | `cache/<release-instance-id>/session-checkpoints-v3` (`qwen38-3090-native-v0.8.0-beta.5-ca4c39179921`, schema 3, `--session-checkpoint-require-origin-auth`) |
 | Checkpoint store quota | 24,576 MiB, with 256 MiB staging | 24,576 MiB, with 256 MiB staging | 24,576 MiB, with 256 MiB staging |
 | Memory-pressure save bound | 6 retries or 10 s on retryable refusals ([ninfer#122](https://github.com/alphastorm/ninfer/pull/122)) | 6 retries or 10 s on retryable refusals ([ninfer#122](https://github.com/alphastorm/ninfer/pull/122)) | 6 retries or 10 s on retryable refusals ([ninfer#122](https://github.com/alphastorm/ninfer/pull/122)) |
 
@@ -112,11 +113,14 @@ Client assets pinned in
 - **Sequential native topology:** Both native lanes install on one two-GPU Windows 11 host (RTX
   4090 index 0, RTX 3090 index 1), each bound to its GPU UUID and PCI address. Only one runs at a
   time on `127.0.0.1:18082`; this is neither multi-GPU inference nor simultaneous serving.
-- **Native upgrade and rollback:** `Install-Release.ps1` and `Control-Release.ps1` stop a running
-  `v0.8.0-qwen38-3090-beta.4` (RTX 3090) or `v0.8.0-qwen38-4090-beta.3` (RTX 4090) install with
-  that install's own controller and power policy, and keep it as `previous_release` for
-  `Control-Release.ps1 -Action Rollback`; `Stop-ManagedRelease` restores the GPU lease on a thrown
-  `Stop` error ([PR #107](https://github.com/alphastorm/ninfer/pull/107)).
+- **Native upgrade and rollback:** Upgrading from `v0.20.0` to `v0.21.0` keeps an existing matching
+  `beta.5` installation, key, and checkpoint roots with no native runtime or store migration. For a
+  clean setup or an upgrade from an older native release, `Install-Release.ps1` and
+  `Control-Release.ps1` stop a running `v0.8.0-qwen38-3090-beta.4` (RTX 3090) or
+  `v0.8.0-qwen38-4090-beta.3` (RTX 4090) install with that install's own controller and power
+  policy, and keep it as `previous_release` for `Control-Release.ps1 -Action Rollback`;
+  `Stop-ManagedRelease` restores the GPU lease on a thrown `Stop` error
+  ([PR #107](https://github.com/alphastorm/ninfer/pull/107)).
 - **Memory-pressure checkpoint save refusals:** Two requests run together on RTX 5090 and RTX 3090
   only while both prompts and output reservations fit in the shared pool; excess requests wait
   for the pending timeout. A memory-pressure save is a checkpoint save triggered to free resident
@@ -143,10 +147,10 @@ Client assets pinned in
   and the bounded pressure saves above.
 - **Checkpoint stores per release:** All lanes use schema 3 checkpoints (fingerprint schema 2,
   status schema 2, request-log schema 30) with `--session-checkpoint-require-origin-auth` and at
-  least a 32-byte key (64 characters as generated). RTX 5090 mounts `checkpoints-v020` at
-  `/checkpoints-v013` with non-blocking export, leaving `checkpoints-v019` (`v0.19.0`),
-  `checkpoints-v018` (`v0.18.0`), `checkpoints-v017` (`v0.17.0`), `checkpoints-v013` (`v0.16.2`),
-  and `checkpoints` untouched for rollback. Native lanes use
+  least a 32-byte key (64 characters as generated). RTX 5090 mounts `checkpoints-v021` at
+  `/checkpoints-v013` with non-blocking export, leaving `checkpoints-v020` (`v0.20.0`),
+  `checkpoints-v019` (`v0.19.0`), `checkpoints-v018` (`v0.18.0`), `checkpoints-v017` (`v0.17.0`),
+  `checkpoints-v013` (`v0.16.2`), and `checkpoints` untouched for rollback. Native lanes use
   `cache/<release-instance-id>/session-checkpoints-v3` with handle-anchored replacement,
   extended-length roots, and a current-parent publication fence (`ntfs-write-through` is not POSIX
   `fsync` or a power-loss guarantee). Checkpoints carry identity codec `qwen-identity/2` and parser
@@ -156,14 +160,19 @@ Client assets pinned in
 - **SBOMs and build identity:** Native outer asset sets (10 hashed entries plus `SHA256SUMS`, 11
   files) ship SPDX 2.3 (`<package-stem>.spdx.json`) and CycloneDX 1.5 (`<package-stem>.cdx.json`)
   inventories verified in
-  [`native-publication.json`](../releases/v0.20.0/qualification/native-publication.json)
-  (`2f4a5ac4`). RTX 5090 binds source `ca4c3917` and server `06c73e98` in
-  [`runtime-build-identity.json`](../releases/v0.20.0/qualification/runtime-build-identity.json)
+  [`native-publication.json`](../releases/v0.21.0/qualification/native-publication.json)
+  (`1bb42e80`). RTX 5090 binds source `ca4c3917` and server `06c73e98` in the carried `v0.20.0`
+  receipts [`runtime-build-identity.json`](../releases/v0.20.0/qualification/runtime-build-identity.json)
   (`40209c6f`) and
   [`runtime-artifacts.json`](../releases/v0.20.0/qualification/runtime-artifacts.json) (`b1735282`);
   recipe reproducibility is tracked in [fork #120](https://github.com/alphastorm/ninfer/issues/120).
 
 ### Evidence
+
+All three GPU runtimes carry unchanged from `v0.20.0`. The runtime qualification rows below record
+the `v0.20.0` measurements for those exact bytes (`v0.21.0` makes no new runtime speed, quality, or
+durability measurement claim); the acceptance, public-install, and product-review rows record
+`v0.21.0`.
 
 | Evidence | Result | Receipt |
 | --- | --- | --- |
@@ -176,9 +185,9 @@ Client assets pinned in
 | Fit proof | RTX 4090 and RTX 3090 shipping-package memory fit passed | [`rtx4090-windows-native.fit.json`](../releases/v0.20.0/qualification/rtx4090-windows-native.fit.json) (`4067f624`), [`rtx3090-windows-native.fit.json`](../releases/v0.20.0/qualification/rtx3090-windows-native.fit.json) (`866087f5`) |
 | Upgrade, rollback, and repair rehearsals | RTX 4090 from `v0.8.0-qwen38-4090-beta.3` and RTX 3090 from `v0.8.0-qwen38-3090-beta.4`: running upgrade, forced-start rollback, and interrupted-install repair passed | [`rtx4090-upgrade.json`](../releases/v0.20.0/qualification/rtx4090-upgrade.json) (`939c5016`), [`rtx3090-upgrade.json`](../releases/v0.20.0/qualification/rtx3090-upgrade.json) (`777689da`) |
 | Native quality and speed | Identity-first ([gate rule](PERFORMANCE.md#decision-authorized-identity-first-native-admission)) found `0/80` determinism outputs byte-identical on each lane, so the 1,120-prompt `EXP-085` screen ran and passed on both (secret-leak ratio **0.9857**, bound **1.0265** on RTX 4090; **1.0365**, bound **1.0849** on RTX 3090; limit `1.1`). Weighted decode over the 84-case speed suite: RTX 4090 **174.6 tok/s** (**0.999×** its incumbent; `38` byte-identical cases, min **0.970**), RTX 3090 **155.8 tok/s** (**1.006×**; `32` byte-identical cases, min **0.960**) | [`NINFER_RELEASE_NOTES.md`](../releases/v0.20.0/NINFER_RELEASE_NOTES.md#native-beta5-lanes), [`native-identity-decision.json`](../releases/v0.20.0/qualification/native-identity-decision.json) (`62b78a1d`), [`native-speed-decision.json`](../releases/v0.20.0/qualification/native-speed-decision.json) (`96b6f014`), [`rtx4090-windows-native.quality-screen.json`](../releases/v0.20.0/qualification/rtx4090-windows-native.quality-screen.json) (`03b584a7`), [`rtx3090-windows-native.quality-screen.json`](../releases/v0.20.0/qualification/rtx3090-windows-native.quality-screen.json) (`fb263f37`), [`rtx4090-speed.json`](../releases/v0.20.0/qualification/rtx4090-speed.json) (`049cf3ca`), [`rtx3090-speed.json`](../releases/v0.20.0/qualification/rtx3090-speed.json) (`87b69d88`) |
-| Documented-route acceptance | All five documented routes (`31/31` blocks) and all three stock `18.20.2` clients passed on 2026-11-17 at `f9b95b820f2b87d2ec82d1994ed244df5253af6f`; RTX 5090 hold **416.888 s**, RTX 4090 window **516.099 s**, RTX 3090 window **2,023.852 s**, plus independent restoration | [`documented-routes.json`](../releases/v0.20.0/acceptance/documented-routes.json) (`65cce50d`), [`composed-external-installation.json`](../releases/v0.20.0/acceptance/composed-external-installation.json) (`39092209`), [restoration](measurements/v0200-acceptance-restoration.json) (`697d697d`) |
-| Public installs | RTX 4090 and RTX 3090 anonymous public installs passed; RTX 3090 post-route campaign recorded `0` HTTP `503` responses, `0` transient retries, `5/5` HTTP `200` on four-way `C2` fanout, `2/2` committed compactions, and two-request subagent and session overlap | [`rtx4090-public-install.json`](../releases/v0.20.0/acceptance/rtx4090-public-install.json) (`7886249d`), [`rtx3090-public-install.json`](../releases/v0.20.0/acceptance/rtx3090-public-install.json) (`9ff31a02`) |
-| Reviews | Engine review `CR-20261116T051524Z-ca4c3917` (`closed-without-remediation`, no confirmed P0 or P1; residuals in [fork #138](https://github.com/alphastorm/ninfer/issues/138)); product review `CR-20261117T112545Z-f9b95b82-product` (`closed-by-disposition`, residuals in [#196](https://github.com/alphastorm/omp-ninfer/issues/196)) | [`review/runtime-ledger.json`](../releases/v0.20.0/review/runtime-ledger.json) (`533b89e1`) |
+| Documented-route acceptance | All five documented routes (`31/31` blocks) and all three stock `19.4.4` clients passed on 2026-12-05 at `c35c05eda9669ae773e7c37b7ae7f747b28db0c2`; RTX 5090 hold **437.007 s**, RTX 4090 window **538.745 s**, RTX 3090 window **1,469.7 s**, plus independent restoration (acceptance does not separately prove shared queueing through the stock daemon) | [`documented-routes.json`](../releases/v0.21.0/acceptance/documented-routes.json) (`80a294a2`), [`composed-external-installation.json`](../releases/v0.21.0/acceptance/composed-external-installation.json) (`a6d5e40d`), [restoration](measurements/v0210-acceptance-restoration.json) (`6bbfb514`) |
+| Public installs | RTX 4090 and RTX 3090 anonymous public installs passed; RTX 3090 post-route campaign recorded `0` HTTP `503` responses, `0` transient retries, `5/5` HTTP `200` on four-way `C2` fanout, `2/2` committed compactions, and two-request subagent (`31.815 s`) and session (`20.924 s`) overlap | [`rtx4090-public-install.json`](../releases/v0.21.0/acceptance/rtx4090-public-install.json) (`ff512b3b`), [`rtx3090-public-install.json`](../releases/v0.21.0/acceptance/rtx3090-public-install.json) (`f95aeba4`) |
+| Reviews | Host-free client review ([`2026-12-05-omp-1944-client-upgrade-review.json`](measurements/2026-12-05-omp-1944-client-upgrade-review.json) `d1f32cc4`); product review `CR-20261205T051912Z-1919cbfc-product` (`closed-by-disposition`, guide candidate `1919cbfc`, deferred residuals in [#207](https://github.com/alphastorm/omp-ninfer/issues/207)–[#210](https://github.com/alphastorm/omp-ninfer/issues/210)); carried `ca4c3917` engine review `CR-20261116T051524Z-ca4c3917` (residuals in [fork #138](https://github.com/alphastorm/ninfer/issues/138)) in `v0.20.0` | [`review/runtime-ledger.json`](../releases/v0.21.0/review/runtime-ledger.json) (`c34f000a`) |
 
 - Acceptance tooling ([#163](https://github.com/alphastorm/omp-ninfer/pull/163) to
   [#170](https://github.com/alphastorm/omp-ninfer/pull/170),
@@ -191,21 +200,21 @@ Client assets pinned in
 
 ### Publication record
 
-The `publication` block of [`releases/v0.20.0/manifest.json`](../releases/v0.20.0/manifest.json)
+The `publication` block of [`releases/v0.21.0/manifest.json`](../releases/v0.21.0/manifest.json)
 and `publication_authorized` in
-[`releases/v0.20.0/qualification.json`](../releases/v0.20.0/qualification.json) record the sealed
-pre-publication state (`authorized: false` after acceptance of candidate `f9b95b82`). That state
+[`releases/v0.21.0/qualification.json`](../releases/v0.21.0/qualification.json) record the sealed
+pre-publication state (`authorized: false` after acceptance of candidate `c35c05ed`). That state
 captures passed acceptance across all five routes, three stock clients, and both native campaigns
 and public installs, and both JSON files stay immutable once sealed. The publication record is this
-section, [`releases/v0.20.0/NINFER_RELEASE_NOTES.md`](../releases/v0.20.0/NINFER_RELEASE_NOTES.md),
+section, [`releases/v0.21.0/NINFER_RELEASE_NOTES.md`](../releases/v0.21.0/NINFER_RELEASE_NOTES.md),
 [`docs/RELEASES.md`](RELEASES.md), and the
-[GitHub release](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.20.0).
+[GitHub release](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.21.0).
 
 ## Models
 
-v0.20.0 pins one shared NInfer conversion artifact from
+v0.21.0 pins one shared NInfer conversion artifact from
 [`neroued/Qwen3.8-27B-NInfer`](https://huggingface.co/neroued/Qwen3.8-27B-NInfer) under
-`components.model` in [`releases/v0.20.0/manifest.json`](../releases/v0.20.0/manifest.json). The
+`components.model` in [`releases/v0.21.0/manifest.json`](../releases/v0.21.0/manifest.json). The
 repository publishes it as `qwen3_8_27b.ninfer`:
 
 | Lane scope | Hugging Face revision | Bytes | SHA-256 | Notes |
@@ -237,17 +246,17 @@ while whole-container bytes differ.
   `summary: []`) are qualified on all lanes. Vision is RTX 5090 only, including image tool results
   and `snapcompact` archives (the Oh My Pi compaction method that stores earlier turns as images);
   native lanes refuse images with `vision_disabled`.
-- **Stock Oh My Pi runtime behavior:** Stock Oh My Pi 18.20.2 has no `omp appliance` commands. On
-  Windows it removes the emulated-bash guidance from the rendered `bash` tool description and
-  advertises runtime builtins ahead of `PATH`. It also updates the system, `read`, `task`, and
-  `edit` descriptions and carries the OpenAI Responses serializer and `qwen3` tokenizer.
-  Length-stopped compaction summaries fail visibly without committing partial context (a completed
-  main summary survives a truncated display-only `<=512`-token summary), manual compaction waits
-  for persistence replacement before queued background results start a turn, and shared Responses
-  replay copies strip only `internal_chat_message_metadata_passthrough`. The engine's HTTP 400
-  `context_length_exceeded` body is classified as context overflow through its structured code;
-  overflow and HTTP 413 recover by compaction and continuation on the same local provider and
-  model, or fail visibly when nothing can be compacted.
+- **Stock Oh My Pi runtime behavior:** Stock Oh My Pi 19.4.4 has no `omp appliance` commands. Shared
+  cross-process client request limits (`providers.maxInFlightRequests`) require a reachable stock
+  OMP daemon; without it, each client process enforces the configured limit on its own. System
+  instructions and the advertised `read` tool differ from earlier client releases. Keep
+  stateful Responses, omit encrypted reasoning and reasoning summaries, clear `PI_OPENAI_STATEFUL`,
+  and do not opt in to server-side compaction or stored-response polling; chaining can use
+  `store=true` without enabling result polling, and a rejected stale anchor can replay full input
+  without changing providers. The engine's HTTP 400 `context_length_exceeded` body and HTTP 413 can
+  trigger local history compaction on the selected model, or fail visibly when nothing can be
+  compacted. The retry and fallback pins do not remove bounded same-endpoint transport attempts; a
+  local outage must not switch models or providers.
 - **Oh My Pi client contract:**
   - `compat.statefulResponses: true`, `compat.includeEncryptedReasoning: false`, and
     `compat.supportsReasoningSummary: false` per model in `models.fragment.yml` (upstream
@@ -267,7 +276,9 @@ while whole-container bytes differ.
   - Async compaction stays at the OMP default (`19,660` reserve, strict `>111,412` trigger,
     `13,107` unset-reserve summary cap).
   - `providers.maxInFlightRequests` per provider ID: `ninfer-beta: 2`, `ninfer-main: 2`,
-    `ninfer-native-4090: 1`, `ninfer-native-3090: 2`, `ninfer-heavy: 1`.
+    `ninfer-native-4090: 1`, `ninfer-native-3090: 2`, `ninfer-heavy: 1` (cross-process enforcement
+    requires a reachable stock OMP daemon; the fail-closed example does not check the daemon,
+    [#210](https://github.com/alphastorm/omp-ninfer/issues/210)).
 
 ## Durability
 
@@ -321,14 +332,16 @@ into a local checkpoint root (`python3 scripts/checkpoint_sync.py --help`).
 - **Fail-closed client and pinned bytes:** Oh My Pi disables retries and model fallback, so an
   unreachable or mismatched local runtime fails closed instead of falling back to cloud APIs.
   Every client binary, image digest, native package, model artifact, and configuration is SHA-256
-  pinned in [`releases/v0.20.0/manifest.json`](../releases/v0.20.0/manifest.json).
+  pinned in [`releases/v0.21.0/manifest.json`](../releases/v0.21.0/manifest.json).
 - **Single trusted owner:** Built for one trusted operator on owned hardware, not multi-tenant
   isolation. Threat model: [`SECURITY.md`](SECURITY.md).
 
 ## Measured proof
 
-Per-lane runtime qualification results for v0.20.0 apply only to the measured lane; never transfer
-one lane's numbers or capabilities to another.
+All three GPU runtimes carry unchanged from `v0.20.0`, and `v0.21.0` makes no new runtime
+performance, quality, or durability measurement claim. The per-lane runtime qualification results
+below are from `v0.20.0` and apply only to the measured lane; never transfer one lane's numbers or
+capabilities to another.
 
 | Lane | Long-context retrieval (130,048 tokens) | Decode measurement | Speculative acceptance | Receipt |
 | --- | --- | --- | --- | --- |
@@ -416,8 +429,8 @@ releases are in [historical measurements](BENCHMARKS.md#historical-measurements)
   `speculative_draft_window` or `draft_window`) proposed per decode round. All lanes use `7` under
   `DFlash2` (`K=7`; native profiles used `3` under `MTP3` through `v0.15.0`).
 - **`schema 3 checkpoints`:** Checkpoint format (`checkpoint_schema_version: 3`, fingerprint schema
-  2, status schema 2, request-log schema 30) at `/checkpoints-v013` on RTX 5090 (`checkpoints-v020`
-  on host in `v0.20.0`) and `cache/<release-instance-id>/session-checkpoints-v3` natively.
+  2, status schema 2, request-log schema 30) at `/checkpoints-v013` on RTX 5090 (`checkpoints-v021`
+  on host in `v0.21.0`) and `cache/<release-instance-id>/session-checkpoints-v3` natively.
   Generations publish atomically with SHA-256 digests and `manifest.mac` for exact-identity restore.
 - **`retained state`:** Server-side Responses state (KV cache, device and host state images, draft
   context) held in memory or restored from a local NVMe checkpoint. It is addressed through
@@ -435,7 +448,7 @@ releases are in [historical measurements](BENCHMARKS.md#historical-measurements)
 - [`CHANGELOG.md`](../CHANGELOG.md) — chronological product changes across releases.
 - [`RELEASES.md`](RELEASES.md) — per-version component identities, acceptance summaries, and
   release cut procedures.
-- [`releases/v0.20.0/NINFER_RELEASE_NOTES.md`](../releases/v0.20.0/NINFER_RELEASE_NOTES.md) (and
+- [`releases/v0.21.0/NINFER_RELEASE_NOTES.md`](../releases/v0.21.0/NINFER_RELEASE_NOTES.md) (and
   prior `releases/<tag>/NINFER_RELEASE_NOTES.md`) — immutable per-release notes and limitations.
 - Immutable tagged guides (`https://github.com/alphastorm/omp-ninfer/blob/<tag>/docs/QUICKSTART.md`,
   such as [`v0.10.0`](https://github.com/alphastorm/omp-ninfer/blob/v0.10.0/docs/QUICKSTART.md) and
