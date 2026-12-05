@@ -3,7 +3,7 @@
   "schema_version": 1,
   "release": "v0.21.0",
   "source_release": "v0.20.0",
-  "status": "lane-stage",
+  "status": "composed-final",
   "as_of": "2026-12-05",
   "policy": "No predecessor runtime/native/client execution, waiver or review approval transfers. The carried ninfer v0.7.0-qwen38-5090-beta.9 component keeps its byte-identical v0.20.0 row and qualification as kept files. The carried RTX 3090 beta.5 component keeps its byte-identical v0.20.0 row and qualification as kept files. The carried RTX 4090 beta.5 component keeps its byte-identical v0.20.0 row and qualification as kept files. Generated authorities and the inventory have no self-referential retained-byte hash.",
   "files": [
@@ -23,9 +23,10 @@
     },
     {
       "file": "acceptance/composed-external-installation.json",
-      "disposition": "dropped",
-      "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
-      "predecessor_sha256": "3909220990d6c0d7d54d405c984f6dcbbb8c1936baa8313021b2eb39c9e4f0b4"
+      "disposition": "replaced",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "predecessor_sha256": "3909220990d6c0d7d54d405c984f6dcbbb8c1936baa8313021b2eb39c9e4f0b4",
+      "binding": "Mutable release state/prose: bound by the evidence hash chain and later immutable pin stages, not a retained-byte audit snapshot."
     },
     {
       "file": "acceptance/darwin-arm64-18.20.2.json",
@@ -34,10 +35,17 @@
       "predecessor_sha256": "01227ed8e9527cc817e7a468c23033f89641adc08b224e1df0c69718f5049324"
     },
     {
+      "file": "acceptance/darwin-arm64-19.4.4.json",
+      "disposition": "added",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "staged_sha256": "f9f65d6623562a30107256baaf3b42c5f925ffac19450a99e0e6af7b47f7100c"
+    },
+    {
       "file": "acceptance/documented-routes.json",
-      "disposition": "dropped",
-      "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
-      "predecessor_sha256": "65cce50db4bf440bcaa528e00b9ecbb8505ccebed426933e771bf21d72daa0b1"
+      "disposition": "replaced",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "predecessor_sha256": "65cce50db4bf440bcaa528e00b9ecbb8505ccebed426933e771bf21d72daa0b1",
+      "staged_sha256": "80a294a29a02d552603336257309d7bff3aa4de890a614c39ecd4e96dfc9a74d"
     },
     {
       "file": "acceptance/linux-x64-18.20.2.json",
@@ -46,22 +54,36 @@
       "predecessor_sha256": "f0709ead97d2cee3643dfc7f95ecbb640d0a465c66f4b7431a2ffad5013937bc"
     },
     {
+      "file": "acceptance/linux-x64-19.4.4.json",
+      "disposition": "added",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "staged_sha256": "dc958a99a11386a1f238815b1d560e9fbc688dac17deb3c4d678399848e94315"
+    },
+    {
       "file": "acceptance/rtx3090-public-install.json",
-      "disposition": "dropped",
-      "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
-      "predecessor_sha256": "9ff31a025bc411024e606dcffd8d750c3dc9de7064d158c9a5d151c366468f31"
+      "disposition": "replaced",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "predecessor_sha256": "9ff31a025bc411024e606dcffd8d750c3dc9de7064d158c9a5d151c366468f31",
+      "staged_sha256": "f95aeba4983562217663b8bc5040cb661e924f17dc01b85569a1db63ef5cc759"
     },
     {
       "file": "acceptance/rtx4090-public-install.json",
-      "disposition": "dropped",
-      "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
-      "predecessor_sha256": "7886249da46af4c1db1c1c0fa1365d46f8ffac5abffb29f28ccc4b473fd7a975"
+      "disposition": "replaced",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "predecessor_sha256": "7886249da46af4c1db1c1c0fa1365d46f8ffac5abffb29f28ccc4b473fd7a975",
+      "staged_sha256": "ff512b3b5a39b428888d6ddbbf9507effafeb597caee651865a0adb9dc0b4ff3"
     },
     {
       "file": "acceptance/windows-x64-18.20.2.json",
       "disposition": "dropped",
       "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
       "predecessor_sha256": "7a6f0f5a4eda08d5d829238d208c47a871413b46830d3bc642b9b6e67024d4f6"
+    },
+    {
+      "file": "acceptance/windows-x64-19.4.4.json",
+      "disposition": "added",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "staged_sha256": "3c33b99292b0e9654bee670990d8ca68a147701caba9d0c24f44fc3bd1a4279f"
     },
     {
       "file": "compatibility.json",
@@ -138,7 +160,7 @@
       "disposition": "replaced",
       "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
       "predecessor_sha256": "0f92e915be2c350db04b0eb827abc72f17975f8b43575f90d265e7488eea3a97",
-      "staged_sha256": "64db7262bb08e72d80a1b8065f9faa66d74960649d4d6fcc002d16ff14d1a248"
+      "staged_sha256": "92375331624391a9dcc96cd9c21ffd3f4507f872723b1213b911d91816cc2802"
     },
     {
       "file": "qualification/native-identity-decision.json",
@@ -299,9 +321,10 @@
     },
     {
       "file": "review/runtime-ledger.json",
-      "disposition": "dropped",
-      "reason": "Predecessor evidence is not a current successor result, waiver or review approval.",
-      "predecessor_sha256": "533b89e12ee59ff53863a91f98926bb6139516323a7947302d8ce9986af7a4ae"
+      "disposition": "replaced",
+      "reason": "Current successor identity, authored prose or evidence; its admitted producer retains its actual subject and scope.",
+      "predecessor_sha256": "533b89e12ee59ff53863a91f98926bb6139516323a7947302d8ce9986af7a4ae",
+      "staged_sha256": "c34f000adaccef7c6555d120637f461b9285ff51676e9ef760874d772177b445"
     }
   ],
   "bindings": [
@@ -1423,7 +1446,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b900a80c92799842c279f64b4773a91891dc73596a5544f454acb69448b3fc56",
-      "staged_value_sha256": "c78a49720e592178822d2b9da6fe4a0b9d9531481d3e0e0e00d3d2aafccccf13"
+      "staged_value_sha256": "d2649e440cf59ad3dde8d067327f74b1ae2b48e36c42e6d436bd0ad355979757"
     },
     {
       "file": "manifest.json",
@@ -1658,32 +1681,11 @@
     },
     {
       "file": "manifest.json",
-      "pointer": "/publication/blockers/0",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "089d1b0fee6bcb8a02366cb53a943f21cbd2e0b4c6ab462f6639d79f9efa0383"
-    },
-    {
-      "file": "manifest.json",
-      "pointer": "/publication/blockers/1",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "6dfffbfdc65b1867de918256b2e1fb09a16e7fe77352c6bf44be7517aab8d44b"
-    },
-    {
-      "file": "manifest.json",
-      "pointer": "/publication/blockers/2",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "cc5cce3705815697425fc38647009f680be2ec852d280a18c3e2d2e48933a0ed"
-    },
-    {
-      "file": "manifest.json",
       "pointer": "/publication/external_installation_qualified",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
-      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "manifest.json",
@@ -1728,10 +1730,10 @@
     {
       "file": "manifest.json",
       "pointer": "/qualification/external_installation_passed",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
-      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "manifest.json",
@@ -1864,10 +1866,10 @@
     {
       "file": "manifest.json",
       "pointer": "/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "40ec7f71ea684c8b976e79e8e425f87779e6de57f4821dcfc8066dbcad2defe0",
-      "staged_value_sha256": "6ae048f08fcab44bfbc8463f074bfdb40f94c6bdf56d3aad9a7e1c05e5d5b5c1"
+      "staged_value_sha256": "40ec7f71ea684c8b976e79e8e425f87779e6de57f4821dcfc8066dbcad2defe0"
     },
     {
       "file": "qualification.json",
@@ -1880,10 +1882,10 @@
     {
       "file": "qualification.json",
       "pointer": "/as_of",
-      "disposition": "kept",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "3af512824d0e341bce2cd7739940bb37ce7ca505725ec00377769cb83bdf1fc3",
-      "staged_value_sha256": "3af512824d0e341bce2cd7739940bb37ce7ca505725ec00377769cb83bdf1fc3"
+      "staged_value_sha256": "b774b7134ec8ada5cb0f77bb7fd2a6410091bb47187c1c581d53a0ef4f3fbbb0"
     },
     {
       "file": "qualification.json",
@@ -1936,58 +1938,66 @@
     {
       "file": "qualification.json",
       "pointer": "/composition/documented_route_acceptance/repository_path",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "c23553f7f0e1de3a5f1ba6c5d945c0a466f4dea70406917afd24303763a8d9da"
+      "predecessor_value_sha256": "c23553f7f0e1de3a5f1ba6c5d945c0a466f4dea70406917afd24303763a8d9da",
+      "staged_value_sha256": "04072d62b796133961d0c5afaa68a95a70c05d4bab481785f04509083ae97976"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/documented_route_acceptance/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "de44feb77675e48083c0f80a653efefdf5f0d181e7eab86d6b780a60b096ec23"
+      "predecessor_value_sha256": "de44feb77675e48083c0f80a653efefdf5f0d181e7eab86d6b780a60b096ec23",
+      "staged_value_sha256": "a34a1685a084591caed440c6663270e3db97d98fb872d9326f28416ea1af849d"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/documented_route_acceptance/status",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
+      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece",
+      "staged_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/as_of",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "3af512824d0e341bce2cd7739940bb37ce7ca505725ec00377769cb83bdf1fc3"
+      "predecessor_value_sha256": "3af512824d0e341bce2cd7739940bb37ce7ca505725ec00377769cb83bdf1fc3",
+      "staged_value_sha256": "b774b7134ec8ada5cb0f77bb7fd2a6410091bb47187c1c581d53a0ef4f3fbbb0"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/compatibility_authority",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "4de503b33e7f2454ab0d75d408334ac99f96df2b3b6d0ef55cce397fa23e2b48"
+      "predecessor_value_sha256": "4de503b33e7f2454ab0d75d408334ac99f96df2b3b6d0ef55cce397fa23e2b48",
+      "staged_value_sha256": "4de503b33e7f2454ab0d75d408334ac99f96df2b3b6d0ef55cce397fa23e2b48"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/compatibility_sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b900a80c92799842c279f64b4773a91891dc73596a5544f454acb69448b3fc56"
+      "predecessor_value_sha256": "b900a80c92799842c279f64b4773a91891dc73596a5544f454acb69448b3fc56",
+      "staged_value_sha256": "d2649e440cf59ad3dde8d067327f74b1ae2b48e36c42e6d436bd0ad355979757"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/component_release_tag",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "d33794bfc89505abae8faf7205797c565e9d84cebadf9bc2d2d7e61f4f2bb25c"
+      "predecessor_value_sha256": "d33794bfc89505abae8faf7205797c565e9d84cebadf9bc2d2d7e61f4f2bb25c",
+      "staged_value_sha256": "bee0eab51f435169e4e12fdd5f008fa04aa94ee034d765568edc23a0f95d9be9"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/fail_closed",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
@@ -1995,127 +2005,143 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "8b9447a7f966f4dfa5c23e8bbc7cd5d19e8613d65314e4570c4e52c7d8989001",
-      "staged_value_sha256": "60c36244b8c59b4e83e6190c06033be9ceeb914859343e1a8c37e805bda2955b"
+      "staged_value_sha256": "0d1dce1d620d08941b2cec1d0ed39d9ff5931277b9734b6da1546400a42f5fb3"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/0/profile",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "4fa3aaa65eb1b2b44c3bc6efa244e4f5f98cac698464d64322fa193ba6b744c9"
+      "predecessor_value_sha256": "4fa3aaa65eb1b2b44c3bc6efa244e4f5f98cac698464d64322fa193ba6b744c9",
+      "staged_value_sha256": "4fa3aaa65eb1b2b44c3bc6efa244e4f5f98cac698464d64322fa193ba6b744c9"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/0/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "02e62506dc7fee5af4fab62d22b895eff35a992c2339f6e54af8372ffb93f98c"
+      "predecessor_value_sha256": "02e62506dc7fee5af4fab62d22b895eff35a992c2339f6e54af8372ffb93f98c",
+      "staged_value_sha256": "a496fda3e72c5233aaac8512c8c911c2a8608a34d07a9e14c782b71ef53845ad"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/1/profile",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "e045c812570d28250d754c3ec65f9406d66ac016204620d2dcfe35469b23815f"
+      "predecessor_value_sha256": "e045c812570d28250d754c3ec65f9406d66ac016204620d2dcfe35469b23815f",
+      "staged_value_sha256": "e045c812570d28250d754c3ec65f9406d66ac016204620d2dcfe35469b23815f"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/1/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "4e801845345d11c7ad193a5a025d3d0232e082891391a24c7d60e365e0fcb15c"
+      "predecessor_value_sha256": "4e801845345d11c7ad193a5a025d3d0232e082891391a24c7d60e365e0fcb15c",
+      "staged_value_sha256": "d9a046c38a37d6132b6fb1c86f2fbf5644759e871e549e63627385b6a125ad7c"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/2/profile",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "8ef989d4a35d76b0045523571a2fcd79aef183fd17ccbfc2a183d1a24fb0dabd"
+      "predecessor_value_sha256": "8ef989d4a35d76b0045523571a2fcd79aef183fd17ccbfc2a183d1a24fb0dabd",
+      "staged_value_sha256": "8ef989d4a35d76b0045523571a2fcd79aef183fd17ccbfc2a183d1a24fb0dabd"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/platform_receipts/2/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "d922359c7b36a5adce3bce80d87e36aa594700484e719deacdc26ff5bbea77d4"
+      "predecessor_value_sha256": "d922359c7b36a5adce3bce80d87e36aa594700484e719deacdc26ff5bbea77d4",
+      "staged_value_sha256": "324452161aea6106de8205d12f6edce3693e582f866d062c243d9e2221f4a0b8"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/public_url",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "24a331231a4625430b72f5b0d9bbfeba87f20a11e57c8997de8040344bc94794"
+      "predecessor_value_sha256": "24a331231a4625430b72f5b0d9bbfeba87f20a11e57c8997de8040344bc94794",
+      "staged_value_sha256": "ba7f7ffe05e11bb266471c774180baf2770200527848efd6137f81f201710fe5"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/release",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "f8765daf567e702ea54029e15f42a3c665fbfc6621ddff791028eb7c02fec8cf"
+      "predecessor_value_sha256": "f8765daf567e702ea54029e15f42a3c665fbfc6621ddff791028eb7c02fec8cf",
+      "staged_value_sha256": "8e3a743f9bd1eab1414b231d75a7acbb6bdb14e07b6ad376177d58c158f4c658"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/repository_path",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "706438429fef7b759a8290751c17cecdd1078dc8eca2e7a0a84d6ca203d16095"
+      "predecessor_value_sha256": "706438429fef7b759a8290751c17cecdd1078dc8eca2e7a0a84d6ca203d16095",
+      "staged_value_sha256": "8a40d9d658a09527d3b672e9ce53848382666ab5726507550045c167570161bd"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/runtime_incumbent_restored",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "4d2205761bf0e7e810e7a5b62ec4035ed9a9e05d62faa392e26f82ee5cbbf99c"
+      "predecessor_value_sha256": "4d2205761bf0e7e810e7a5b62ec4035ed9a9e05d62faa392e26f82ee5cbbf99c",
+      "staged_value_sha256": "5eb399b8b066ab9f259776ad357fc2130f55f45e6a0f0149659a4be3e6dcb7cd"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/stateful_resume",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece",
-      "staged_value_sha256": "12adac54ac6f7140109391b670b3cbcd51f083d8f5ee62ce26857c794ed67d36"
+      "staged_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/tools",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/vision",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/windows_asset_sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "d70efa0b7e85efb21a80c155718924bbae04f0c4ab0a86bceb7da8c3938c9689"
+      "predecessor_value_sha256": "d70efa0b7e85efb21a80c155718924bbae04f0c4ab0a86bceb7da8c3938c9689",
+      "staged_value_sha256": "eeb58cfc4035c7323b8ed9e6fae7e48676f2290281aedbd95ba15c3405d4a759"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/external_installation_acceptance/windows_binary_sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "d70efa0b7e85efb21a80c155718924bbae04f0c4ab0a86bceb7da8c3938c9689"
+      "predecessor_value_sha256": "d70efa0b7e85efb21a80c155718924bbae04f0c4ab0a86bceb7da8c3938c9689",
+      "staged_value_sha256": "eeb58cfc4035c7323b8ed9e6fae7e48676f2290281aedbd95ba15c3405d4a759"
     },
     {
       "file": "qualification.json",
@@ -2504,186 +2530,210 @@
     {
       "file": "qualification.json",
       "pointer": "/composition/review/scope",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "cb44bf4fcbd30afa5192a7c3cf0058735a6abef550d5506a250e81a7895ab048"
+      "predecessor_value_sha256": "cb44bf4fcbd30afa5192a7c3cf0058735a6abef550d5506a250e81a7895ab048",
+      "staged_value_sha256": "d200b4b70a1a5aa1615d704df08979aaf7070d63ba97b221f44132f212842173"
     },
     {
       "file": "qualification.json",
       "pointer": "/composition/review/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "a633f5e2b485ed349a63faf8808dd23f9207dd98ea733aa444dd4bfdcdc19fe9",
-      "staged_value_sha256": "12adac54ac6f7140109391b670b3cbcd51f083d8f5ee62ce26857c794ed67d36"
+      "staged_value_sha256": "a633f5e2b485ed349a63faf8808dd23f9207dd98ea733aa444dd4bfdcdc19fe9"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/candidate_commit",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "05cfe4618710398b05355d9e31297cc6420b50e5081735037007114a350c2eb1"
+      "predecessor_value_sha256": "05cfe4618710398b05355d9e31297cc6420b50e5081735037007114a350c2eb1",
+      "staged_value_sha256": "f4567b682a243ed9273780449fe2b2cf3c9fb393b247cb874ed512b8abae6f4b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/composition_run",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/documented_route_steps/rtx3090-native",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa"
+      "predecessor_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa",
+      "staged_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/documented_route_steps/rtx4090-native",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa"
+      "predecessor_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa",
+      "staged_value_sha256": "04ec41fc31c96fff8698054a6433bfd0e4207e6e20c3a2feb8f0dea4fc692efa"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/documented_route_steps/rtx5090-container-host",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "c0203cd51cd112851ab262217b850e8e3cfbfb5f5801558ec7ec24f648115a29"
+      "predecessor_value_sha256": "c0203cd51cd112851ab262217b850e8e3cfbfb5f5801558ec7ec24f648115a29",
+      "staged_value_sha256": "c0203cd51cd112851ab262217b850e8e3cfbfb5f5801558ec7ec24f648115a29"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/documented_route_steps/rtx5090-macos-client",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "3ce485c6b981d20e90e5c04b8c2c5264c46aebe7833b99fe411c41872fd4d6a0"
+      "predecessor_value_sha256": "3ce485c6b981d20e90e5c04b8c2c5264c46aebe7833b99fe411c41872fd4d6a0",
+      "staged_value_sha256": "3ce485c6b981d20e90e5c04b8c2c5264c46aebe7833b99fe411c41872fd4d6a0"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/documented_route_steps/rtx5090-windows-client",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "c34888764e1fd369561c4c4c60fc8d623767116883faca529648cb0275d35034"
+      "predecessor_value_sha256": "c34888764e1fd369561c4c4c60fc8d623767116883faca529648cb0275d35034",
+      "staged_value_sha256": "c34888764e1fd369561c4c4c60fc8d623767116883faca529648cb0275d35034"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/evidence_commit_changes_candidate",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/evidence_path",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "c23553f7f0e1de3a5f1ba6c5d945c0a466f4dea70406917afd24303763a8d9da"
+      "predecessor_value_sha256": "c23553f7f0e1de3a5f1ba6c5d945c0a466f4dea70406917afd24303763a8d9da",
+      "staged_value_sha256": "04072d62b796133961d0c5afaa68a95a70c05d4bab481785f04509083ae97976"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/evidence_sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "de44feb77675e48083c0f80a653efefdf5f0d181e7eab86d6b780a60b096ec23"
+      "predecessor_value_sha256": "de44feb77675e48083c0f80a653efefdf5f0d181e7eab86d6b780a60b096ec23",
+      "staged_value_sha256": "a34a1685a084591caed440c6663270e3db97d98fb872d9326f28416ea1af849d"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/fresh_product_acceptance",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/platform_receipts/0",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "334ae700ca2e7084e9b4f541114c16d3d0d0833b549c77c68d1016e6df14e7de"
+      "predecessor_value_sha256": "334ae700ca2e7084e9b4f541114c16d3d0d0833b549c77c68d1016e6df14e7de",
+      "staged_value_sha256": "78c1b033e49bdfda9203467e58d7bd114472ff072e5387f5d3740fa23530a0c7"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/platform_receipts/1",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "a44d3a4ac10e6f0ead0625eebad33d6087821290f34ba63c8930d21478f9afd4"
+      "predecessor_value_sha256": "a44d3a4ac10e6f0ead0625eebad33d6087821290f34ba63c8930d21478f9afd4",
+      "staged_value_sha256": "877e779d47ec9a0e60c1faac70c09510236795e2b4af1f5a1871792486964143"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/platform_receipts/2",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "156b522e954cb10b12df8fdb94a97dbd093c4b9992718b8316c81c3c22fa57c6"
+      "predecessor_value_sha256": "156b522e954cb10b12df8fdb94a97dbd093c4b9992718b8316c81c3c22fa57c6",
+      "staged_value_sha256": "691c711501d626b47aa00597f3d880d734ee324002a45f31076df9f35e87830f"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/documented_directory_presence_restored",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/driver_hold_s",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "ede9676b8259ff0e20ce08b0de55fdc178dc7eec796e5c8909d82c9a64b37430"
+      "predecessor_value_sha256": "ede9676b8259ff0e20ce08b0de55fdc178dc7eec796e5c8909d82c9a64b37430",
+      "staged_value_sha256": "c8ab2aba4c23ee1428d73e8e2d32042a4367260afa741481d12acaff90ec54cf"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/native_documented_stage_restored",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/native_driver_window_s/rtx3090",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "0f9b4b3ded7ccb9554c0c3e7d11cad712d8c199a5720bdefaccaf535e3c59ff5"
+      "predecessor_value_sha256": "0f9b4b3ded7ccb9554c0c3e7d11cad712d8c199a5720bdefaccaf535e3c59ff5",
+      "staged_value_sha256": "eeca01f77b20704d7db338e22d95af975509e22b7ad7e100c680cbff67bf09c0"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/native_driver_window_s/rtx4090",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "5042f2dd4023623dddca2b10c4b84cde9d4427a74677ae63a01e30e90b1cbeee"
+      "predecessor_value_sha256": "5042f2dd4023623dddca2b10c4b84cde9d4427a74677ae63a01e30e90b1cbeee",
+      "staged_value_sha256": "447cd605cab4da410235c0baff9dd89cb4cd548776c702e932c69174b4504a0b"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/path",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "569828b7777c4fef10c97b9344bee8b1c2151df703195d2e6ba675a9a05a1b07"
+      "predecessor_value_sha256": "569828b7777c4fef10c97b9344bee8b1c2151df703195d2e6ba675a9a05a1b07",
+      "staged_value_sha256": "e6c5973a907e533ec0258fb5edbed49807f1512aa7e0326058e6d572ec91e5df"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/production_upgrade_activated",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/restoration/status",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
+      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece",
+      "staged_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/scope",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "3a94547c7947a90252caa9952242565b0e7824281c57f20abc08da12c198475a"
+      "predecessor_value_sha256": "3a94547c7947a90252caa9952242565b0e7824281c57f20abc08da12c198475a",
+      "staged_value_sha256": "7255d86064d4619cad4349f09bbe5a3a42070b2d5c2fd10e8ac84f27724e2009"
     },
     {
       "file": "qualification.json",
       "pointer": "/documented_route_acceptance/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece",
-      "staged_value_sha256": "12adac54ac6f7140109391b670b3cbcd51f083d8f5ee62ce26857c794ed67d36"
+      "staged_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
     },
     {
       "file": "qualification.json",
@@ -2696,10 +2746,10 @@
     {
       "file": "qualification.json",
       "pointer": "/external_installation_qualified",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
-      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
@@ -2799,51 +2849,58 @@
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/approval_granted",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/ledger_status",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "a633f5e2b485ed349a63faf8808dd23f9207dd98ea733aa444dd4bfdcdc19fe9"
+      "predecessor_value_sha256": "a633f5e2b485ed349a63faf8808dd23f9207dd98ea733aa444dd4bfdcdc19fe9",
+      "staged_value_sha256": "a633f5e2b485ed349a63faf8808dd23f9207dd98ea733aa444dd4bfdcdc19fe9"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/public_route_acceptance_granted",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/publication_authorized",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "predecessor_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/repository_path",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "567f25e949bc6b566e324b03937a9f1ad6946775628ef12bd3d9ad2d0e9877c1"
+      "predecessor_value_sha256": "567f25e949bc6b566e324b03937a9f1ad6946775628ef12bd3d9ad2d0e9877c1",
+      "staged_value_sha256": "136ddc1febc4b6932515505cf34c3a31777467009e4b446b3322be04cf32c50d"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "832e7012285f13f6683775eccec7d06320463a7ec542b7513efe324b307b727a"
+      "predecessor_value_sha256": "832e7012285f13f6683775eccec7d06320463a7ec542b7513efe324b307b727a",
+      "staged_value_sha256": "80543ec613a3e9f16bfb194904bbc6dbd23cf48e7fc4a46373b6638efe495974"
     },
     {
       "file": "qualification.json",
       "pointer": "/observed_gates/g4_review/status",
-      "disposition": "dropped",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
+      "predecessor_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece",
+      "staged_value_sha256": "559532ad927252eed5d9b6687d55203a96b956d822055f4570f196a93a42bece"
     },
     {
       "file": "qualification.json",
@@ -3353,20 +3410,6 @@
     },
     {
       "file": "qualification.json",
-      "pointer": "/remaining_release_gates/0",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "e77bb49ebf8f64609fe9016bf314e81150dda6b409c4b9f72ff63c2e99ab1c24"
-    },
-    {
-      "file": "qualification.json",
-      "pointer": "/remaining_release_gates/1",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "bccf7b0deceec0d4a73e929296bfbaf9134edd2aa25123284356ef736f3a6b37"
-    },
-    {
-      "file": "qualification.json",
       "pointer": "/runtime_identity/behavioral_source_commit",
       "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
@@ -3600,10 +3643,10 @@
     {
       "file": "compatibility.json",
       "pointer": "/composition/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b",
-      "staged_value_sha256": "573b314ebd3aaf495200d30fb28a5bc711e41359eb572f14370790a4d9e2957d"
+      "staged_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b"
     },
     {
       "file": "compatibility.json",
@@ -3615,24 +3658,19 @@
     },
     {
       "file": "compatibility.json",
-      "pointer": "/profiles/0/acceptance_receipt",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
-    },
-    {
-      "file": "compatibility.json",
       "pointer": "/profiles/0/acceptance_receipt/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "02e62506dc7fee5af4fab62d22b895eff35a992c2339f6e54af8372ffb93f98c"
+      "predecessor_value_sha256": "02e62506dc7fee5af4fab62d22b895eff35a992c2339f6e54af8372ffb93f98c",
+      "staged_value_sha256": "a496fda3e72c5233aaac8512c8c911c2a8608a34d07a9e14c782b71ef53845ad"
     },
     {
       "file": "compatibility.json",
       "pointer": "/profiles/0/acceptance_receipt/url",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "dfd7a4830409e03dca4bc13a324f9d78832ea7cf572b992611a0cecfb9e5a236"
+      "predecessor_value_sha256": "dfd7a4830409e03dca4bc13a324f9d78832ea7cf572b992611a0cecfb9e5a236",
+      "staged_value_sha256": "aaf50173efeac94166c697cd5855e3e18e16ec088eb6acdc1a1dad085191f339"
     },
     {
       "file": "compatibility.json",
@@ -3649,13 +3687,6 @@
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "755ff240f7c0343f7af5280f887e983a9f4ce9e08c4d63f1d7a690118c43597f",
       "staged_value_sha256": "755ff240f7c0343f7af5280f887e983a9f4ce9e08c4d63f1d7a690118c43597f"
-    },
-    {
-      "file": "compatibility.json",
-      "pointer": "/profiles/0/blockers/0",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "2ed9c6ec1b8bd45435b406afebb634bf2af4cb2b48f913693dd75d81adf0c516"
     },
     {
       "file": "compatibility.json",
@@ -3863,7 +3894,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "871866f90e1cce0a77148ec58ec7cb69802473ad0d366095707723c56f3c1171",
-      "staged_value_sha256": "bd8d5659dd7f45080299275370c59922b7a2b787c054a55140ea00e025e256ff"
+      "staged_value_sha256": "f60683cc85212f578008bcb749ab80569c0d47f7dbeadb2134b641e69a3692d2"
     },
     {
       "file": "compatibility.json",
@@ -4219,24 +4250,19 @@
     },
     {
       "file": "compatibility.json",
-      "pointer": "/profiles/1/acceptance_receipt",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
-    },
-    {
-      "file": "compatibility.json",
       "pointer": "/profiles/1/acceptance_receipt/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "4e801845345d11c7ad193a5a025d3d0232e082891391a24c7d60e365e0fcb15c"
+      "predecessor_value_sha256": "4e801845345d11c7ad193a5a025d3d0232e082891391a24c7d60e365e0fcb15c",
+      "staged_value_sha256": "d9a046c38a37d6132b6fb1c86f2fbf5644759e871e549e63627385b6a125ad7c"
     },
     {
       "file": "compatibility.json",
       "pointer": "/profiles/1/acceptance_receipt/url",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "9e17f919c667b38d2c8e17da3f601920d4d712dd4beab18c57caeb3d2e7238e1"
+      "predecessor_value_sha256": "9e17f919c667b38d2c8e17da3f601920d4d712dd4beab18c57caeb3d2e7238e1",
+      "staged_value_sha256": "9eaeed45fe931fe911a009efda29e56b0eda158dd0b0a79f34ec5b50acf69022"
     },
     {
       "file": "compatibility.json",
@@ -4253,13 +4279,6 @@
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "84e8e6f7b37bd1f063a2aa64087b4ad92bfe17a8fc04e8a07db1ddf80cf19da6",
       "staged_value_sha256": "84e8e6f7b37bd1f063a2aa64087b4ad92bfe17a8fc04e8a07db1ddf80cf19da6"
-    },
-    {
-      "file": "compatibility.json",
-      "pointer": "/profiles/1/blockers/0",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "2ed9c6ec1b8bd45435b406afebb634bf2af4cb2b48f913693dd75d81adf0c516"
     },
     {
       "file": "compatibility.json",
@@ -4467,7 +4486,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "871866f90e1cce0a77148ec58ec7cb69802473ad0d366095707723c56f3c1171",
-      "staged_value_sha256": "bd8d5659dd7f45080299275370c59922b7a2b787c054a55140ea00e025e256ff"
+      "staged_value_sha256": "f60683cc85212f578008bcb749ab80569c0d47f7dbeadb2134b641e69a3692d2"
     },
     {
       "file": "compatibility.json",
@@ -4488,10 +4507,10 @@
     {
       "file": "compatibility.json",
       "pointer": "/profiles/1/installable",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
-      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "compatibility.json",
@@ -4792,10 +4811,10 @@
     {
       "file": "compatibility.json",
       "pointer": "/profiles/1/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b",
-      "staged_value_sha256": "99e505dc299c68bc16363d9d8ee5b76599ce41e2154ddb0dc8e2a00c57dec7a5"
+      "staged_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b"
     },
     {
       "file": "compatibility.json",
@@ -4815,24 +4834,19 @@
     },
     {
       "file": "compatibility.json",
-      "pointer": "/profiles/2/acceptance_receipt",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
-    },
-    {
-      "file": "compatibility.json",
       "pointer": "/profiles/2/acceptance_receipt/sha256",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "d922359c7b36a5adce3bce80d87e36aa594700484e719deacdc26ff5bbea77d4"
+      "predecessor_value_sha256": "d922359c7b36a5adce3bce80d87e36aa594700484e719deacdc26ff5bbea77d4",
+      "staged_value_sha256": "324452161aea6106de8205d12f6edce3693e582f866d062c243d9e2221f4a0b8"
     },
     {
       "file": "compatibility.json",
       "pointer": "/profiles/2/acceptance_receipt/url",
-      "disposition": "dropped",
+      "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "predecessor_value_sha256": "e5432ff3bbda4ba443cf125e2e7b4d5e3800805484dc716d7bf1bf598b90e88b"
+      "predecessor_value_sha256": "e5432ff3bbda4ba443cf125e2e7b4d5e3800805484dc716d7bf1bf598b90e88b",
+      "staged_value_sha256": "006faab19f08ccd9d81317b258bdc669f38ef569ab5b74a04e1f2af8535c2342"
     },
     {
       "file": "compatibility.json",
@@ -4849,13 +4863,6 @@
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "1eb5c1f67ebae654c8d41aeeae2c62285006830511367d2850a8295ed1393a2a",
       "staged_value_sha256": "1eb5c1f67ebae654c8d41aeeae2c62285006830511367d2850a8295ed1393a2a"
-    },
-    {
-      "file": "compatibility.json",
-      "pointer": "/profiles/2/blockers/0",
-      "disposition": "added",
-      "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
-      "staged_value_sha256": "2ed9c6ec1b8bd45435b406afebb634bf2af4cb2b48f913693dd75d81adf0c516"
     },
     {
       "file": "compatibility.json",
@@ -5063,7 +5070,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "871866f90e1cce0a77148ec58ec7cb69802473ad0d366095707723c56f3c1171",
-      "staged_value_sha256": "bd8d5659dd7f45080299275370c59922b7a2b787c054a55140ea00e025e256ff"
+      "staged_value_sha256": "f60683cc85212f578008bcb749ab80569c0d47f7dbeadb2134b641e69a3692d2"
     },
     {
       "file": "compatibility.json",
@@ -5084,10 +5091,10 @@
     {
       "file": "compatibility.json",
       "pointer": "/profiles/2/installable",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
-      "staged_value_sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      "staged_value_sha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
     },
     {
       "file": "compatibility.json",
@@ -5396,10 +5403,10 @@
     {
       "file": "compatibility.json",
       "pointer": "/profiles/2/status",
-      "disposition": "replaced",
+      "disposition": "kept",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b",
-      "staged_value_sha256": "99e505dc299c68bc16363d9d8ee5b76599ce41e2154ddb0dc8e2a00c57dec7a5"
+      "staged_value_sha256": "7766b0db77acd35633aec4b6e1fffd02dae7396d5cd5bd02682b1e55ebbfb96b"
     },
     {
       "file": "compatibility.json",
@@ -5679,7 +5686,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "d0c2bd27533dd5885bb6a7016c1711857c089d7fc0b80d253c80a2ead37b88aa",
-      "staged_value_sha256": "9bd2567bcad6171b5d683f059afda979d47cc703a590b159e4d41082309db4f2"
+      "staged_value_sha256": "0b903800f201f8a07ada30b2e7095421eaf3a390e782d90adff0c162deeefeb6"
     },
     {
       "file": "compatibility.json",
@@ -5927,7 +5934,7 @@
       "disposition": "replaced",
       "reason": "Scalar identity/schema/policy inventory; file receipts retain their own exact execution subjects.",
       "predecessor_value_sha256": "2132b1c72d14983abdbcfc009793ad00aac4f43869279e71f5d0429e934646bc",
-      "staged_value_sha256": "2457937312b1d5ec0750ef76ab3c5600099bc4bdecca5b22886b6ac6a1e95aed"
+      "staged_value_sha256": "9a6abfedeffab3338cde34358ac8010c7aa4eebd0b2eb52ede3473f2a181c881"
     },
     {
       "file": "compatibility.json",

@@ -219,7 +219,7 @@
   },
   "qualification": {
     "summary": "qualification.json",
-    "summary_sha256": "d0ceedd7756ebe4603a4c0a23eb5b921bbc89221d75233ebbd02378215bab61c",
+    "summary_sha256": "2e76c8569d07fcc238a8d54f53dfe476defbe80656f3d46fbb641fd7a93aa167",
     "public_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/releases/v0.21.0/qualification.json",
     "runtime_release_eligible": true,
     "external_installation_passed": true

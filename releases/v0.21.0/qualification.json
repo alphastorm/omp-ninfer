@@ -212,6 +212,6 @@
   "eligibility_scope": "Current component lanes only; external-install acceptance, native public installs/campaigns, product review, audit reconciliation and immutable pins remain binding.",
   "receipt_audit": {
     "repository_path": "releases/v0.21.0/qualification/receipt-audit.json",
-    "sha256": "ce3b864422dca14893944287d6a93992c39224ce5f7d506daaafd4321fe0fd87"
+    "sha256": "102e776f7fc8546f7856e228e2e460c1e2ab6be53d8fb562a16718fb35735bb4"
   }
 }
