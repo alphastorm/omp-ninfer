@@ -49,15 +49,15 @@ class Omp:
 
     def __init__(self, args, label, cont, observe=None):
         self.observe = observe
-        env = dict(client_environment(args.omp_version), HOME=str(args.home),
-                   USERPROFILE=str(args.home), NO_COLOR="1")
+        env = client_environment(args.omp_version, args.home)
+        client_dir = getattr(args, "client_dir", args.home)
         command = [str(args.omp), "--mode", "rpc", "--model", args.model,
-                   "--session-dir", str(args.home / "sessions")]
+                   "--session-dir", str(client_dir / "sessions")]
         if cont:
             command.append("--continue")
-        (args.home / "work").mkdir(parents=True, exist_ok=True)
-        self.stderr = open(args.home / f"omp-{label}.stderr", "w", encoding="utf-8")
-        self.proc = subprocess.Popen(command, cwd=args.home / "work", env=env, stdin=subprocess.PIPE,
+        (client_dir / "work").mkdir(parents=True, exist_ok=True)
+        self.stderr = open(client_dir / f"omp-{label}.stderr", "w", encoding="utf-8")
+        self.proc = subprocess.Popen(command, cwd=client_dir / "work", env=env, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=self.stderr, text=True,
                                      encoding="utf-8", errors="strict", bufsize=1)
         assert self.proc.stdin is not None and self.proc.stdout is not None
@@ -129,6 +129,7 @@ class Omp:
             self.proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
             self.proc.kill()
+            self.proc.wait()
         self.stderr.close()
 
 

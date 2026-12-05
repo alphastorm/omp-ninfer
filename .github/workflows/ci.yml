@@ -79,6 +79,50 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - name: Rehearse capped stock client and verify HOME teardown
+        if: matrix.shard == 1
+        shell: python {0}
+        run: &stock-client-rehearsal |
+          import json, os, subprocess, sys, urllib.request
+          from pathlib import Path
+
+          assets = {
+              "win32": ("omp-windows-x64.exe", "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78"),
+              "linux": ("omp-linux-x64", "4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6"),
+          }
+          asset, digest = assets[sys.platform]
+          root = Path(os.environ["RUNNER_TEMP"]) / "stock-client-rehearsal"
+          homes = root / "homes"
+          homes.mkdir(parents=True)
+          binary, receipt = root / asset, root / "receipt.json"
+          urllib.request.urlretrieve(f"https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/{asset}", binary)
+          binary.chmod(0o700)
+          # The rehearsal verifies the supplied digest before its first execution.
+          result = subprocess.run([sys.executable, "scripts/client_acceptance.py", "--local-rehearsal",
+              "--omp", str(binary), "--omp-version", "omp/19.4.4", "--omp-sha256", digest, "--receipt", str(receipt)],
+              env=dict(os.environ, TMPDIR=str(homes), TMP=str(homes), TEMP=str(homes)), stderr=subprocess.PIPE, text=True)
+          print(result.stderr, flush=True)
+          result.check_returncode()
+          assert json.loads(receipt.read_bytes())["passed"]
+          assert "Stock client daemon started:" in result.stderr, "capped client never started a daemon"
+          assert not list(homes.glob("omp-client-acceptance-*")), "proof HOME remains"
+          # The parallel proof writes client settings before its first turn. Run that setup with the
+          # pinned client, so a setting the client no longer accepts fails here instead of on hardware.
+          import argparse, hashlib, tempfile
+          assert hashlib.sha256(binary.read_bytes()).hexdigest() == digest
+          sys.path.insert(0, "scripts")
+          import omp_parallel_proof
+          agent = root / "seed" / ".omp" / "agent"
+          agent.mkdir(parents=True)
+          for name, text in (("models.yml", "providers: {}\n"), ("config.yml", "{}\n"),
+                             ("ninfer-beta.key", "0" * 64 + "\n")):
+              (agent / name).write_text(text, encoding="utf-8")
+          tempfile.tempdir = str(homes)
+          with omp_parallel_proof.temporary_client_home("omp-parallel-proof-", binary, "omp/19.4.4") as home:
+              omp_parallel_proof.prepare_home(argparse.Namespace(
+                  omp=binary, omp_version="omp/19.4.4", home=root / "seed", key_file="ninfer-beta.key",
+                  provider="ninfer-beta", model="ninfer-beta/q38-ninfer", max_in_flight=2), home)
+          assert not list(homes.glob("omp-parallel-proof-*")), "proof HOME remains"
       - name: Parse every host and example PowerShell script
         shell: pwsh
         run: |
@@ -127,6 +171,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - name: Rehearse capped stock client and verify HOME teardown
+        shell: python {0}
+        run: *stock-client-rehearsal
       - name: Compose acceptance against disposable host-free evidence
         # The composer has no dry-run mode: its fixtures redirect every write to a temp tree.
         run: python3 scripts/run_tests.py --pattern test_compose_route_acceptance.py
