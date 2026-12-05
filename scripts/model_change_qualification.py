@@ -189,6 +189,10 @@ def capture(plan, arm, kind, locator):
         for key, row in zip(expected, rows, strict=True):
             check(row["case_id"] == key and not row["error"] and row["attempt"] == 1 and
                   row["reasoning_mode"] == "low", "response order, retry, error or reasoning drift")
+            termination, finish = row.get("stream_termination"), row.get("finish_reason")
+            check(isinstance(termination, dict) and termination.get("done") is True and
+                  "error" in termination and termination["error"] is None and
+                  isinstance(finish, str) and finish.strip(), f"{key}: invalid SSE termination")
             budget = row["max_output_tokens"]
             check(type(budget) is int and budget > 0 and row["effective_max_output_tokens"] == budget + 8192,
                   "wrong output budget")
@@ -303,6 +307,7 @@ def candidate_seal(plan, plan_sha, caps):
         evidence = caps["B_" + kind].evidence
         baseline[kind + "_identity"] = {
             **evidence, "passed": True, "complete": True, "errors": 0,
+            "reasoning": EXECUTOR["reasoning_level"], "temperature": EXECUTOR["sampling"]["temperature"],
             "release_profile_sha256": subject["profile_sha256"],
             "runtime_identity": {k: subject[k] for k in ("binary_sha256", "model_artifact_sha256")}}
         baseline[kind + "_prompts_sha256"] = plan["prompts_sha256"][kind]

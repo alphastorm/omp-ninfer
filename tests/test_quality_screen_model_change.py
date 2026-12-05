@@ -61,6 +61,7 @@ def run_directory(root, p, position, job, arm, kind):
                         "effective_max_output_tokens": budget + 8192, "ttft_ms": 200, "wall_ms": 1500,
                         "usage": {"completion_tokens": 80 if arm == "A" else 50},
                         "content": f"private wording {arm}-{key}", "reasoning": "", "finish_reason": "tool_calls",
+                        "stream_termination": {"done": True, "error": None},
                         "tool_calls": [{"name": "local", "arguments": '{"text": "unchanged"}', "id": job}]}
             stream.write(json.dumps(response) + "\n")
             scored.append({"case_id": key, "class": gate.CLASSES[case.split("-")[0]], "error": False,
@@ -163,6 +164,62 @@ class QualificationTests(unittest.TestCase):
         self.assertTrue(card["comparison_passed"])
         self.assertEqual(card["verdict"], "diagnostic")
         self.assertIsNone(card["candidate_seal"])
+
+    def test_candidate_seal_matches_identity_first_request_settings(self):
+        path = self.root / "seal.json"
+        dump(path, self.compare()["candidate_seal"])
+        seal = gate.load(path)
+
+        def request_verdict(request):
+            # Same-model identity-first comparison, with all other identities matching.
+            for kind in ("screen", "determinism"):
+                arm = seal[kind + "_identity"]
+                if (arm.get("reasoning") != request["reasoning_effort"]
+                        or arm.get("temperature") != request["temperature"]):
+                    return "screen-required"
+            return "identical"
+
+        request = {"reasoning_effort": "low", "temperature": 0}
+        self.assertEqual(request_verdict(request), "identical")
+        self.assertEqual(request_verdict({**request, "reasoning_effort": "medium"}), "screen-required")
+        self.assertEqual(request_verdict({**request, "temperature": 1}), "screen-required")
+
+    def test_partial_sse_error_on_nonreplayed_screen_variant_blocks(self):
+        key = "log-011.v2"
+        self.assertIn(key, gate.SCREEN)
+        self.assertNotIn(key, gate.SUBSET + gate.ROLES)
+
+        def partial(rows):
+            # A content delta followed by an error frame can still have an error-free score and receipt.
+            row = next(row for row in rows if row["case_id"] == key)
+            row.update(content="partial reply", tool_calls=[], finish_reason=None,
+                       stream_termination={"done": False, "error": {"code": None, "type": "internal_error"}})
+
+        self.change("B_screen", "responses.jsonl", partial)
+        with self.assertRaisesRegex(ValueError, "invalid SSE termination"):
+            self.compare()
+
+    def test_requires_each_piece_of_stream_termination_evidence(self):
+        key = "log-011.v2"
+        for label, termination, finish in (
+            ("no evidence", None, "tool_calls"),
+            ("no marker", {"done": False, "error": None}, "tool_calls"),
+            ("no error status", {"done": True}, "tool_calls"),
+            ("no final reason", {"done": True, "error": None}, None),
+            ("error despite markers", {"done": True, "error": {"code": None, "type": "internal_error"}}, "tool_calls"),
+        ):
+            with self.subTest(label=label):
+                def change(rows):
+                    row = next(row for row in rows if row["case_id"] == key)
+                    row["finish_reason"] = finish
+                    if termination is None:
+                        row.pop("stream_termination", None)
+                    else:
+                        row["stream_termination"] = termination
+
+                self.change("B_screen", "responses.jsonl", change)
+                with self.assertRaisesRegex(ValueError, "invalid SSE termination"):
+                    self.compare()
 
     def test_changed_raw_tool_argument_in_fresh_replay_fails_despite_identical_text(self):
         self.change("B_determinism", "responses.jsonl", lambda rows: rows[3]["tool_calls"][0].update(arguments='{"text":"unchanged"}'))
