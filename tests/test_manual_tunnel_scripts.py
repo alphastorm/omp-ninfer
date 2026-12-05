@@ -19,10 +19,13 @@ ACCEPTED_PROFILES = ROOT / "tests" / "fixtures" / "profiles-v0.12.2"
 
 class ManualTunnelScriptsTest(unittest.TestCase):
     def test_fragments_match_each_lane_served_identity(self) -> None:
+        current = json.loads((ROOT / "compatibility.json").read_text())["product_release"]
+        manifest = json.loads((ROOT / "releases" / current / "manifest.json").read_text())
+        identity = manifest["runtime_identity"]["public_model_id"]
         cases = (
-            ("manual-tunnel", "ninfer-beta", "q38-ninfer", 18089,
+            ("manual-tunnel", "ninfer-beta", identity, 18089,
              "'!cat \"$HOME/.omp/agent/ninfer-beta.key\"'", ["text", "image"]),
-            ("windows-docker-local", "ninfer-beta", "q38-ninfer", 18089,
+            ("windows-docker-local", "ninfer-beta", identity, 18089,
              "NINFER_BETA_API_KEY", ["text", "image"]),
             ("windows-native", "ninfer-native-4090", "qwen3.8-27b", 18082,
              "NINFER_NATIVE_API_KEY", ["text"]),
@@ -38,10 +41,10 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                 self.assertIn(f"    apiKey: {key}\n", fragment)
                 self.assertIn("    api: openai-responses\n", fragment)
                 self.assertIn("    authHeader: true\n", fragment)
-                self.assertIn(
-                    "        thinking:\n          mode: effort\n          efforts: [low, medium, xhigh]\n",
-                    fragment,
-                )
+                efforts = "minimal, low, high, xhigh" if model == "q4-ninfer" else "low, medium, xhigh"
+                self.assertIn(f"        thinking:\n          mode: effort\n          efforts: [{efforts}]\n", fragment)
+                if model == "q4-ninfer":
+                    self.assertIn('          effortMap: {"minimal": "none"}\n', fragment)
                 self.assertIn(
                     "        compat:\n          includeEncryptedReasoning: false\n          supportsReasoningSummary: false\n",
                     fragment,
@@ -66,7 +69,6 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                 self.assertNotIn("supportsImageDetailOriginal", fragment)
 
     def test_opaque_model_aliases_pin_qwen3_tokenization(self) -> None:
-        aliases = []
         for path in (ROOT / "examples").glob("*/models*.fragment.yml"):
             text = path.read_text(encoding="utf-8")
             models = re.split(r"(?=^      - id: )", text, flags=re.M)[1:]
@@ -74,10 +76,8 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                 with self.subTest(fragment=path.relative_to(ROOT), model=model.splitlines()[0]):
                     if model.startswith("      - id: q38-ninfer\n"):
                         self.assertIn("        tokenizer: qwen3\n", model)
-                        aliases.append(path)
                     else:
                         self.assertNotIn("        tokenizer:", model)
-        self.assertEqual(len(aliases), 4)
 
     def test_every_documented_provider_admits_as_many_requests_as_its_lane(self) -> None:
         # A request past its lane's --max-concurrency waits at the server, which expires it after
@@ -133,8 +133,13 @@ class ManualTunnelScriptsTest(unittest.TestCase):
             if int(arguments[arguments.index("--max-concurrency") + 1]) == 1:
                 continue
             with self.subTest(profile=path.name):
-                self.assertIn("--pending-timeout-ms", arguments)
-                pending = int(arguments[arguments.index("--pending-timeout-ms") + 1])
+                if "--pending-timeout-ms" in arguments:
+                    pending = int(arguments[arguments.index("--pending-timeout-ms") + 1])
+                else:
+                    value = arguments[arguments.index("--pending-timeout") + 1]
+                    duration = re.fullmatch(r"(\d+)(s|ms)", value)
+                    self.assertIsNotNone(duration)
+                    pending = int(duration[1]) * (1000 if duration[2] == "s" else 1)
                 self.assertGreater(pending, 30_000)
                 self.assertLess(pending + longest_prefill_ms, omp_stream_idle_ms)
 

@@ -69,7 +69,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_compatibility import OMP_PROFILE_PLATFORMS
-from release_profiles import LANE_TEMPLATE, apply_lane_template, stamp_profile
+from release_profiles import LANE_TEMPLATE, apply_lane_template, lane_runtime, stamp_profile
 from rebind_release import save as save_profile
 from verify_release import (
     ContractError,
@@ -362,6 +362,8 @@ def main() -> int:
         f"{args.source_tag}/runtime-source-{args.source_commit[:8]}.tar.gz"
     )
     source_runtime = source_manifest["components"]["ninfer"]
+    if family == "qwen4" and "-qwen4-5090-" not in source_runtime["release_tag"] and not args.upstream_commit:
+        parser.error("changing engine lines requires --upstream-commit; the native upstream base does not transfer")
     source_metadata = {}
     changed_source = source_archive_url != source_runtime["source_archive_url"]
     if changed_source or args.source_archive is not None or args.checksums is not None:
@@ -563,15 +565,7 @@ def main() -> int:
     manifest["runtime_identity"]["deployment_profile"] = profile_to
     manifest["runtime_identity"]["configuration_sha256"] = config_sha
     if lane is not None:
-        arguments = lane["arguments"]
-        manifest["runtime_identity"].update(
-            public_model_id=lane["public_model_id"],
-            maximum_context_tokens=int(argument_value(arguments, "--max-context")),
-            maximum_concurrency=int(argument_value(arguments, "--max-concurrency")),
-            kv_dtype=argument_value(arguments, "--kv-dtype"),
-            speculative_backend=argument_value(arguments, "--spec"),
-            draft_tokens=int(argument_value(arguments, "--draft-tokens")),
-            vision=True, preserve_thinking=True, require_origin_auth=True)
+        manifest["runtime_identity"].update(lane_runtime(lane))
     for name, template in staged_profiles.items():
         output = dst_dir / "profiles" / name
         output.parent.mkdir(exist_ok=True)

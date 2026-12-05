@@ -35,7 +35,7 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
-from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, stamp_profile
+from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, lane_runtime, stamp_profile
 from compose_native_qualification import (
     bidirectional_rollback,
     first_release_rollback,
@@ -2214,6 +2214,9 @@ def lane_template_errors(lane: dict) -> list[str]:
             "Qwen4 requires status schema 2 and request log schema 34", errors)
     for key in ("maximum_output_tokens", "minimum_disk_gib", "container_memory_mib", "minimum_runtime_memory_mib"):
         require(type(lane.get(key)) is int and lane[key] > 0, f"RTX 5090 template requires positive {key}", errors)
+    if all(type(lane.get(key)) is int for key in ("container_memory_mib", "minimum_runtime_memory_mib")):
+        require(lane["minimum_runtime_memory_mib"] > lane["container_memory_mib"],
+                "RTX 5090 host budget must include memory outside the container", errors)
     require(lane.get("thinking_efforts") == ["minimal", "low", "high", "xhigh"]
             and lane.get("effort_map") == {"minimal": "none"},
             "Qwen4 template must expose off, low, high and xhigh", errors)
@@ -3526,8 +3529,12 @@ def validate_server_arguments(
                 f"{label}: tuning arguments must equal the release-local RTX 5090 template", errors)
         require(all(profile.get("runtime_host", {}).get(key) == lane.get(key) for key in
                     ("minimum_runtime_memory_mib", "container_memory_mib", "minimum_disk_gib"))
+                and profile.get("runtime_host", {}).get("minimum_free_memory_mib") == lane.get("container_memory_mib")
                 and server.get("status_schema_version") == lane.get("status_schema_version"),
                 f"{label}: runtime floors and status schema must match the release-local template", errors)
+        require(all(provider.get(key) == lane.get(key) for key in
+                    ("thinking_efforts", "effort_map", "maximum_output_tokens")),
+                f"{label}: provider reasoning and output bounds must match the release-local template", errors)
     else:
         for flag in REQUIRED_TUNING_VALUES:
             value = argument_value(arguments, flag)
@@ -4152,11 +4159,17 @@ def validate(
     if not isinstance(model, dict):
         model = {}
     lane = None
+    runtime_shape = {}
     if family == "qwen4":
         template_path = manifest_path.parent / LANE_TEMPLATE
         if template_path.is_file():
             lane = load_json(template_path)
-            errors.extend(lane_template_errors(lane))
+            template_errors = lane_template_errors(lane)
+            errors.extend(template_errors)
+            if not template_errors:
+                runtime_shape = lane_runtime(lane)
+                require(all(runtime.get(key) == value for key, value in runtime_shape.items()),
+                        "runtime_identity must match the release-local RTX 5090 tuning", errors)
             require(lane.get("model") == {k: v for k, v in model.items() if k != "artifact_url"}
                     and lane.get("public_model_id") == runtime.get("public_model_id"),
                     "RTX 5090 template must bind the manifest model and public ID", errors)
@@ -4231,6 +4244,16 @@ def validate(
         errors.append(f"compatibility.json: {error}")
 
     validate_client_components(root, selected_release, omp, compatibility, errors)
+    if runtime_shape:
+        expected = {key: value for key, value in runtime_shape.items()
+                    if key not in ("public_model_id", "require_origin_auth")}
+        expected.update({key: lane[key] for key in
+                         ("maximum_output_tokens", "minimum_disk_gib", "status_schema_version", "request_log_schema_version")})
+        for row in compatibility.get("profiles", []):
+            values = row.get("runtime") or {}
+            require(all(values.get(key) == value for key, value in expected.items())
+                    and values.get("session_checkpoints", {}).get("require_origin_auth") is True,
+                    f"compatibility {row['id']} must match the release-local RTX 5090 tuning and schemas", errors)
     validate_receipt_audit(root, selected_release, errors)
 
     # Root archives bind their platform distribution, not the manifest's primary Windows asset.

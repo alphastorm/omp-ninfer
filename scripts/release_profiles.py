@@ -13,6 +13,17 @@ LANE_TEMPLATE = "rtx5090-profile.json"
 FAMILY_ARTIFACTS = {"qwen38": "qwen3_8_27b.ninfer", "qwen4": "qwen4_35b_a3b.ninfer"}
 
 
+def lane_runtime(lane: dict) -> dict:
+    args = lane["arguments"]
+    def value(flag):
+        return args[args.index(flag) + 1]
+    return {"public_model_id": lane["public_model_id"], "maximum_context_tokens": int(value("--max-context")),
+            "maximum_concurrency": int(value("--max-concurrency")), "kv_dtype": value("--kv-dtype"),
+            "speculative_backend": value("--spec"), "draft_tokens": int(value("--draft-tokens")),
+            "vision": "--vision" in args, "preserve_thinking": "--preserve-thinking" in args,
+            "require_origin_auth": "--session-checkpoint-require-origin-auth" in args}
+
+
 def apply_lane_template(profile: dict, lane: dict, deployment: str) -> None:
     """Project the shared RTX 5090 launch shape onto one release-local client route."""
     model_id, args = lane["public_model_id"], lane["arguments"]

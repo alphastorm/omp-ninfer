@@ -61,7 +61,8 @@ class StageReleaseTests(unittest.TestCase):
         result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=[
             "--release", release, "--release-tag", tag, "--source-tag", tag.replace("beta", "source"),
             "--archive-name", stem + ".tar.gz", "--archive-sha", "4"*64, "--sbom-sha", "5"*64,
-            "--source-commit", "f"*40, "--source-archive", str(archive),
+            "--source-commit", "f"*40, "--upstream-commit", "9"*40, "--source-archive", str(archive),
+            "--runtime-receipt-release", tag, "--image-digest", "sha256:"+"6"*64, "--binary-sha", "7"*64,
             "--source-archive-sha", hashlib.sha256(archive.read_bytes()).hexdigest(),
             "--checksums", str(checksums), "--lane-template", str(lane_file),
             "--lifecycle-sha256", lifecycle])
@@ -69,6 +70,10 @@ class StageReleaseTests(unittest.TestCase):
         target = root / "releases" / release
         manifest = self.load(target / "manifest.json")
         self.assertEqual(manifest["components"]["native_model"], previous["components"]["model"])
+        self.assertEqual(manifest["components"]["ninfer"]["upstream_commit"], "9"*40)
+        for row, old in zip(manifest["components"]["ninfer_variants"], previous["components"]["ninfer_variants"], strict=True):
+            for key in ("id", "model_artifact_sha256", "release_tag", "source_commit", "package_sha256"):
+                self.assertEqual(row[key], old[key])
         self.assertEqual(manifest["runtime_identity"]["public_model_id"], "q4-ninfer")
         self.assertEqual(self.load(target / LANE_TEMPLATE), lane)
         for row in self.load(target / "compatibility.json")["profiles"]:

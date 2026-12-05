@@ -17,7 +17,8 @@ layer. Both the engine binary and model are checked before launch.
 
 For a re-cut, give `stage_release.py` `--lane-template FILE`, `--config-sha` from the qualified
 launch and `--lifecycle-sha256` of `tools/lifecycle/ninfer_container.py` at the new engine
-source commit. Use the same fields (`lane_template`, `config_sha`, `lifecycle_sha256`) in a
+source commit. Set `--upstream-commit` to the actual new upstream base; never carry the native
+engine's upstream identity across the transition. Use the matching underscore-separated fields in a
 release-driver stage input. Include the template file itself in the hashed runtime handoff.
 Do not also supply predecessor model overrides or `--keep-deployment-profile`. The component
 tag is `vX.Y.Z-qwen4-5090-beta.N`; the deployment profile is `qwen4-5090-<product release>`.
@@ -32,6 +33,8 @@ snapshots and rewrites the two RTX 5090 `models.fragment.yml` files, never the n
 
 ## Configuration and identity
 
+The new engine starts at `Neroued/ninfer` upstream `7475be956c7e6e59875a955f49117318944a9d96`;
+its product CLI/TOML mapping lives in the engine's `docs/product/configuration.md`.
 The engine accepts TOML followed by explicit CLI overrides. To avoid hashing one configuration
 and serving another, this route uses **only the canonical CLI spellings**; there is no ambient
 TOML file, `--config` or shell expansion. The positional argument is the mounted model. The
