@@ -118,7 +118,7 @@
       "status": "passed",
       "repository_path": "releases/v0.21.0/acceptance/composed-external-installation.json",
       "sha256": "a6d5e40da776107115c9c1c97a50fdd0fd443d3501a688c46654cfaed014782c",
-      "public_url": null,
+      "public_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/468db712e0cd00ff22701f0b1e4d415665d551de/releases/v0.21.0/acceptance/composed-external-installation.json",
       "as_of": "2026-12-05",
       "release": "v0.21.0",
       "component_release_tag": "v19.4.4",
