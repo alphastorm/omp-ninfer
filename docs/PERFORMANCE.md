@@ -19,6 +19,25 @@ Kernel and runtime changes land in [alphastorm/ninfer](https://github.com/alphas
 (a downstream fork of [Neroued/ninfer](https://github.com/Neroued/ninfer)); this page tracks the
 program so contributors can see the state of play in one place.
 
+### Explicit qualification request options
+
+Omit `--request-options-json` to keep the frozen request bodies. To qualify a changed model
+with explicit request settings, pass one inline JSON object:
+
+| Probe | The object applies to |
+| --- | --- |
+| [`qualify_rtx5090_profile.py`](../scripts/qualify_rtx5090_profile.py) | Optional `prefill`, `decode`, and `protocol` objects, each applied only to that gate. |
+| [`speculative_decode_probe.py`](../scripts/speculative_decode_probe.py) | Every Chat Completions request, including continuations and pairs. |
+| [`concurrency_probe.py`](../scripts/concurrency_probe.py) | Every streaming Responses request, including restart continuations. |
+
+For example, pass `--request-options-json '{"prefill":{"reasoning_effort":"low","temperature":0}}'`
+to the profile probe to set only the prefill options. The probes reject duplicate keys, non-finite
+numbers, and attempts to change probe-owned fields such as the model, input, stream, token limits,
+or session lineage. Receipts bind the supplied options in `request_options.canonical_json` (compact
+JSON with sorted keys and ASCII escaping) and `request_options.sha256` (SHA-256 of the UTF-8 bytes
+of that string, without a trailing newline). Do not include sensitive values. If copying a probe
+out of the repository, keep `_probe_request_options.py` alongside its other script dependencies.
+
 <a id="current-order"></a>
 ## Current state
 

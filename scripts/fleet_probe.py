@@ -81,7 +81,8 @@ class Lane:
         raise AssertionError("unreachable")
 
     def respond(self, text_or_items: Any, previous: str | None, max_output: int,
-                timeout: float = 1800.0) -> tuple[dict[str, Any], float]:
+                timeout: float = 1800.0, *,
+                request_options: dict[str, Any] | None = None) -> tuple[dict[str, Any], float]:
         payload: dict[str, Any] = {
             "model": self.model,
             "input": text_or_items,
@@ -92,6 +93,8 @@ class Lane:
         }
         if previous is not None:
             payload["previous_response_id"] = previous
+        if request_options:
+            payload.update(request_options)
         started = now()
         document = self._request("/v1/responses", payload, timeout)
         return document, now() - started

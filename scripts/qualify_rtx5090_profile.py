@@ -6,6 +6,10 @@ receipt with the same gate names as ``releases/<version>/qualification/rtx5090.j
 acceptance runs separately through ``scripts/fleet_probe.py`` and is bound by reference. Every
 number is measured in this process; nothing is inherited.
 
+--request-options-json takes a JSON object with optional prefill, decode, and protocol objects.
+Each applies only to that gate's inference requests. Omit the flag to keep the frozen request
+wire; supplied options are recorded in the receipt.
+
 Example:
   python3 scripts/qualify_rtx5090_profile.py --base-url http://127.0.0.1:18191 \
     --api-key-file ~/.omp/agent/ninfer-5090.key --model q38-ninfer \
@@ -28,8 +32,10 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _probe_request_options import add_request_options_argument, request_options_binding  # noqa: E402
 from fleet_probe import Lane, now, required_counter, wait_ready  # noqa: E402
 
+REQUEST_GATES = ("prefill", "decode", "protocol")
 EXPECTED_LONG = "ORCHID=493817; COLOR=COBALT"
 DECODE_PROMPT = (
     "Write a detailed technical design document for a durable, restart-safe session checkpoint "
@@ -83,15 +89,15 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None) -> dict[str, Any]:
+def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None, *,
+                      request_options: dict[str, Any] | None = None) -> dict[str, Any]:
     messages = json.loads(fixture.read_text(encoding="utf-8"))
     started = now()
-    document = lane._request(
-        "/v1/chat/completions",
-        {"model": lane.model, "messages": messages, "max_completion_tokens": 128,
-         "temperature": 0, "reasoning_effort": "none"},
-        timeout=1800.0,
-    )
+    payload = {"model": lane.model, "messages": messages, "max_completion_tokens": 128,
+               "temperature": 0, "reasoning_effort": "none"}
+    if request_options:
+        payload.update(request_options)
+    document = lane._request("/v1/chat/completions", payload, timeout=1800.0)
     elapsed = now() - started
     content = document["choices"][0]["message"]["content"].strip()
     usage = document["usage"]
@@ -108,7 +114,8 @@ def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None) -> dict[s
     }
 
 
-def gate_decode(lane: Lane, request_id: str) -> dict[str, Any]:
+def gate_decode(lane: Lane, request_id: str, *,
+                request_options: dict[str, Any] | None = None) -> dict[str, Any]:
     payload = {
         "model": lane.model,
         "input": DECODE_PROMPT,
@@ -118,6 +125,8 @@ def gate_decode(lane: Lane, request_id: str) -> dict[str, Any]:
         "ninfer_session": lane.session,
         "ninfer_request_id": request_id,
     }
+    if request_options:
+        payload.update(request_options)
     started = now()
     document = lane._request("/v1/responses", payload, 1800.0)
     elapsed = now() - started
@@ -131,10 +140,15 @@ def gate_decode(lane: Lane, request_id: str) -> dict[str, Any]:
     }
 
 
-def gate_agent_protocol(lane: Lane, restart_cmd: str | None) -> dict[str, Any]:
-    base, _ = lane.respond("You are a build assistant. Reply with the single word READY.", None, 16)
-    fork_a, _ = lane.respond("Fork A: reply with the single word ALPHA.", base["id"], 16)
-    fork_b, _ = lane.respond("Fork B: reply with the single word BRAVO.", base["id"], 16)
+def gate_agent_protocol(lane: Lane, restart_cmd: str | None, *,
+                        request_options: dict[str, Any] | None = None) -> dict[str, Any]:
+    def respond(text: str, previous: str | None = None) -> dict[str, Any]:
+        document, _ = lane.respond(text, previous, 16, request_options=request_options)
+        return document
+
+    base = respond("You are a build assistant. Reply with the single word READY.")
+    fork_a = respond("Fork A: reply with the single word ALPHA.", base["id"])
+    fork_b = respond("Fork B: reply with the single word BRAVO.", base["id"])
     forks = [fork_a["id"], fork_b["id"]]
 
     def delete(response_id: str) -> int:
@@ -146,7 +160,7 @@ def gate_agent_protocol(lane: Lane, restart_cmd: str | None) -> dict[str, Any]:
 
     def continue_status(response_id: str) -> tuple[int, str | None]:
         try:
-            lane.respond("Continue: reply with the single word CHARLIE.", response_id, 16)
+            respond("Continue: reply with the single word CHARLIE.", response_id)
             return 200, None
         except urllib.error.HTTPError as error:
             body = error.read().decode(errors="replace")
@@ -199,8 +213,11 @@ def main() -> int:
     parser.add_argument("--log-cmd")
     parser.add_argument("--vram-cmd")
     parser.add_argument("--receipt", type=Path, required=True)
+    add_request_options_argument(parser, gates=REQUEST_GATES)
     args = parser.parse_args()
     api_key = Path(args.api_key_file).expanduser().read_text(encoding="utf-8").strip()
+    binding = request_options_binding(args.request_options_json, api_key)
+    options = args.request_options_json or {}
     stamp = dt.datetime.now(dt.UTC).isoformat()
 
     def lane_for(gate: str) -> Lane:
@@ -220,13 +237,17 @@ def main() -> int:
         "vram_used_mib_idle": vram_mib(args.vram_cmd),
         "gates": {},
     }
-    lanes = {gate: lane_for(gate) for gate in ("prefill", "decode", "protocol")}
-    receipt["gates"]["prefill_curve"] = gate_long_context(lanes["prefill"], args.long_fixture, args.vram_cmd)
+    if binding is not None:
+        receipt["request_options"] = binding
+    lanes = {gate: lane_for(gate) for gate in REQUEST_GATES}
+    receipt["gates"]["prefill_curve"] = gate_long_context(
+        lanes["prefill"], args.long_fixture, args.vram_cmd, request_options=options.get("prefill"))
     print("prefill_curve", json.dumps(receipt["gates"]["prefill_curve"]), flush=True)
     decode_request = hashlib.sha256(f"decode-{lanes['decode'].session}".encode()).hexdigest()
-    receipt["gates"]["decode"] = gate_decode(lanes["decode"], decode_request)
+    receipt["gates"]["decode"] = gate_decode(lanes["decode"], decode_request, request_options=options.get("decode"))
     print("decode", json.dumps(receipt["gates"]["decode"]), flush=True)
-    receipt["gates"]["agent_protocol"] = gate_agent_protocol(lanes["protocol"], args.restart_cmd)
+    receipt["gates"]["agent_protocol"] = gate_agent_protocol(
+        lanes["protocol"], args.restart_cmd, request_options=options.get("protocol"))
     print("agent_protocol", json.dumps(receipt["gates"]["agent_protocol"]), flush=True)
     try:
         records = request_done_records(args.log_cmd)
