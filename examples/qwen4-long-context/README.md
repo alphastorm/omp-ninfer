@@ -201,7 +201,8 @@ scope decision. Supply the plan, independent GPU custody record and passing card
 with its candidate seal to `release.py candidate --model-change DIR` (or include
 all three in the runtime handoff). The same weights and model ID do not let a
 larger profile reuse the 131K receipts, card or seal. See
-[RELEASES.md](../../docs/RELEASES.md) for the other product gates.
+[RELEASES.md](https://github.com/alphastorm/omp-ninfer/blob/main/docs/RELEASES.md)
+for the other product gates.
 
 Staging projects the server model ID and window into both OMP routes. Promotion
 sets both container provider admission aliases from the selected concurrency;
