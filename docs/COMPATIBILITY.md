@@ -2,16 +2,16 @@
 # Compatibility matrix
 
 Authority: `omp-ninfer-v0.7.3-qualified-1`
-Product release: `v0.20.0`
-Composition: **qualified**
+Product release: `v0.21.0`
+Composition: **v0.21.0 upstream OMP v19.4.4 client acceptance pending**
 
 Client status is independent from each GPU runtime qualification. `preview` is not a support claim.
 
 | Profile | Client | Runtime | Transport | Adapter | Status | Installable | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `darwin-remote-ssh` | macOS 27 arm64 — upstream `v18.20.2` [`omp-darwin-arm64`](https://github.com/can1357/oh-my-pi/releases/download/v18.20.2/omp-darwin-arm64) (sha256 `e2de0974ce58`) | `qwen38-5090-v0.13.0` | `ssh-loopback` | `darwin-remote-ssh` | **preview** | no | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/2cc0319512fc0e747c55097426dfa353ff9d0340/releases/v0.20.0/acceptance/darwin-arm64-18.20.2.json) |
-| `windows-docker-local` | Windows 11 x64 — upstream `v18.20.2` [`omp-windows-x64.exe`](https://github.com/can1357/oh-my-pi/releases/download/v18.20.2/omp-windows-x64.exe) (sha256 `6dbb8ac30106`) | `qwen38-5090-v0.13.0` | `local-loopback` | `windows-docker-local` | **qualified** | yes | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/2cc0319512fc0e747c55097426dfa353ff9d0340/releases/v0.20.0/acceptance/windows-x64-18.20.2.json) |
-| `linux-docker-local` | Linux under WSL2 x64 — upstream `v18.20.2` [`omp-linux-x64`](https://github.com/can1357/oh-my-pi/releases/download/v18.20.2/omp-linux-x64) (sha256 `f34cfa57311e`) | `qwen38-5090-v0.13.0` | `local-loopback` | `linux-docker-local` | **qualified** | yes | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/2cc0319512fc0e747c55097426dfa353ff9d0340/releases/v0.20.0/acceptance/linux-x64-18.20.2.json) |
+| `darwin-remote-ssh` | macOS 27 arm64 — upstream `v19.4.4` [`omp-darwin-arm64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64) (sha256 `6a1e00c7cfc5`) | `qwen38-5090-v0.13.0` | `ssh-loopback` | `darwin-remote-ssh` | **preview** | no | pending |
+| `windows-docker-local` | Windows 11 x64 — upstream `v19.4.4` [`omp-windows-x64.exe`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe) (sha256 `1d45dcd283fb`) | `qwen38-5090-v0.13.0` | `local-loopback` | `windows-docker-local` | **preview** | no | pending |
+| `linux-docker-local` | Linux under WSL2 x64 — upstream `v19.4.4` [`omp-linux-x64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64) (sha256 `4dd0a99606de`) | `qwen38-5090-v0.13.0` | `local-loopback` | `linux-docker-local` | **preview** | no | pending |
 
 ## Native runtime variants
 
@@ -19,8 +19,8 @@ These variants use the same OMP clients but own separate native runtime packages
 
 | Variant | Platform | GPU | CUDA | Context | Status | Installable | Installation | Qualification |
 | --- | --- | --- | --- | ---: | --- | --- | --- | --- |
-| rtx3090-windows-native | Windows 11 x64 | NVIDIA GeForce RTX 3090 | sm_86 | 131,072 | **qualified** | yes | native-windows-package | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/db1727209528719d779c0ab4eff47abaa8ab3ad9/releases/v0.20.0/qualification/rtx3090.json) |
-| rtx4090-windows-native | Windows 11 x64 | NVIDIA GeForce RTX 4090 | sm_89 | 131,072 | **qualified** | yes | native-windows-package | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/db1727209528719d779c0ab4eff47abaa8ab3ad9/releases/v0.20.0/qualification/rtx4090.json) |
+| rtx3090-windows-native | Windows 11 x64 | NVIDIA GeForce RTX 3090 | sm_86 | 131,072 | **qualified** | yes | native-windows-package | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/743481a3232a6835790d7e8a8ced11ca009dcfbc/releases/v0.21.0/qualification/rtx3090.json) |
+| rtx4090-windows-native | Windows 11 x64 | NVIDIA GeForce RTX 4090 | sm_89 | 131,072 | **qualified** | yes | native-windows-package | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/743481a3232a6835790d7e8a8ced11ca009dcfbc/releases/v0.21.0/qualification/rtx4090.json) |
 
 Package bindings:
 
@@ -46,29 +46,32 @@ A candidate implementation is not a qualification claim; JSON-schema support fli
 Commands: `doctor`, `plan`, `install`, `status`, `benchmark`, `checkpoint`, `rollback`, `support-bundle`
 
 Limitations:
-- Fresh stock OMP 18.20.2 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
+- Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
 - macOS manual SSH preview.
 
 Blockers:
+- upstream OMP v19.4.4 client acceptance is pending
 
 ### `windows-docker-local`
 
 Commands: `doctor`, `plan`, `install`, `status`, `benchmark`, `checkpoint`, `rollback`, `support-bundle`
 
 Limitations:
-- Fresh stock OMP 18.20.2 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
+- Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
 
 Blockers:
+- upstream OMP v19.4.4 client acceptance is pending
 
 ### `linux-docker-local`
 
 Commands: `doctor`, `plan`, `install`, `status`, `benchmark`, `checkpoint`, `rollback`, `support-bundle`
 
 Limitations:
-- Fresh stock OMP 18.20.2 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
+- Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
 - Linux x64 under WSL2 only; no separate native Linux OS or Linux vision claim.
 
 Blockers:
+- upstream OMP v19.4.4 client acceptance is pending
 
 ## Composition blockers
 

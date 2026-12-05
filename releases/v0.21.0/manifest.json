@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "release": "v0.21.0",
-  "status": "draft",
+  "status": "candidate",
   "channel": "public",
   "audience": "public",
   "product": {
@@ -15,7 +15,7 @@
     "omp": {
       "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
       "compatibility_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/compatibility.json",
-      "compatibility_sha256": "0689b9d87e16a97d320300513348924dfab85959d2285e59ee40f92e1d74c357",
+      "compatibility_sha256": "5d66e1f95aed3cc67400bd39b782d8d94142d10e0930c072c2f5f8bbeaaa2f80",
       "distribution_kind": "upstream-release",
       "upstream_repository": "https://github.com/can1357/oh-my-pi",
       "upstream_tag": "v19.4.4",
