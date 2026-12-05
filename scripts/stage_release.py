@@ -69,7 +69,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_compatibility import OMP_PROFILE_PLATFORMS
-from release_profiles import LANE_TEMPLATE, apply_lane_template, lane_runtime, stamp_profile
+from release_profiles import (LANE_TEMPLATE, QWEN4_LONG_CONTEXT_LOG_SCHEMA, apply_lane_template,
+                              lane_runtime, stamp_profile)
 from rebind_release import save as save_profile
 from verify_release import (
     ContractError,
@@ -353,6 +354,9 @@ def main() -> int:
             parser.error("--lane-template requires a new --config-sha")
         if args.lane_template and not re.fullmatch(r"[0-9a-f]{64}", args.lifecycle_sha256 or ""):
             parser.error("--lane-template requires --lifecycle-sha256 at the runtime source")
+        if (args.lane_template and lane["request_log_schema_version"] == QWEN4_LONG_CONTEXT_LOG_SCHEMA
+                and args.lane_receipt is None):
+            parser.error("a long-context --lane-template requires its own --lane-receipt")
     if args.lifecycle_sha256 and not args.lane_template:
         parser.error("--lifecycle-sha256 requires --lane-template")
     archive = args.archive_name or (

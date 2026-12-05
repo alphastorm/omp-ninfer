@@ -239,7 +239,7 @@ class ReleaseDriverTests(unittest.TestCase):
                             "GIT_AUTHOR_EMAIL": "release@example.invalid",
                             "GIT_COMMITTER_EMAIL": "release@example.invalid"}
         self.plan, self.previous, self.authority = plan_fixture(self.root)
-        for name in ("release.py", "release_plan.py", "release_io.py"):
+        for name in ("release.py", "release_plan.py", "release_io.py", "release_profiles.py"):
             atomic_write(self.root / "scripts" / name, (ROOT / "scripts" / name).read_bytes())
         atomic_write(self.root / "scripts" / "stub_support.py",
                      f"PROVENANCE_PATTERN = {PROVENANCE_CLAIM_RE.pattern!r}\n" + SUPPORT)
@@ -1516,6 +1516,23 @@ class ReleaseDriverTests(unittest.TestCase):
         args = ("--no-suite", "--runtime-handoff", str(directory), *runtime)
         absent = self.invoke("candidate", *args, success=False)
         self.assertIn("missing private input: --model-change", absent.stderr)
+
+        # A Qwen4 predecessor does not exempt a larger configuration from the comparison.
+        atomic_write_json(predecessor, {**self.previous, "runtime_identity": {
+            "public_model_id": "q4-ninfer", "maximum_context_tokens": 131072, "configuration_sha256": "a" * 64}})
+        self.git("add", "--", predecessor.relative_to(self.root).as_posix())
+        self.git("commit", "-qm", "test(release): keep the model but change context")
+        template = directory / "qwen4-512k-fp8-c1.json"
+        atomic_write(template, (ROOT / "profiles/rtx5090" / template.name).read_bytes())
+        stage_input = directory / "stage-input.json"
+        atomic_write_json(stage_input, {**json.loads(stage_input.read_bytes()),
+                                       "lane_template": template.name, "config_sha": "b" * 64})
+        for path in (template, stage_input):
+            handoff["files"][path.name] = {"bytes": path.stat().st_size, "sha256": DRIVER.file_sha(path)}
+        atomic_write_json(directory / "handoff.json", handoff)
+        absent = self.invoke("candidate", *args, success=False)
+        self.assertIn("missing private input: --model-change", absent.stderr)
+
         card = directory / MODEL_CHANGE_FILES["card"]
         atomic_write_json(card, {"artifact_type": "omp_ninfer_model_change_card"})
         handoff["files"][card.name] = {"bytes": card.stat().st_size, "sha256": DRIVER.file_sha(card)}

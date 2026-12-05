@@ -160,7 +160,8 @@ if the prompt is below the recorded floor, if input plus reserved output exceeds
 the candidate ceiling, or if either answer is wrong. `--probe-receipt` is a single
 synthetic capacity/retrieval experiment, explicitly not full qualification.
 The existing `qualify_rtx5090_profile.py --long-fixture FILE` accepts this counted
-fixture too; `--maximum-context-tokens` must match it. Older chat fixtures can use
+fixture too; `--maximum-context-tokens` must match it. Don't set prefill request
+overrides for a counted fixture. Older chat fixtures can use
 `--minimum-prompt-tokens` and `--maximum-context-tokens` for an explicit size gate.
 
 For each candidate, run this bounded acceptance sequence:
@@ -193,20 +194,29 @@ For each candidate, run this bounded acceptance sequence:
 
 For product staging, select one exact
 `profiles/rtx5090/qwen4-{256k-fp8-c2,512k-fp8-c1,1m-nvfp4-c1}.json` via
-`stage_release.py --lane-template`, alongside the newly built runtime's full pins
-and evidence inputs documented in [RELEASES.md](https://github.com/alphastorm/omp-ninfer/blob/main/docs/RELEASES.md). Staging
-projects the server window into both OMP routes. Promotion updates both container
-provider admission aliases; live client acceptance reads the candidate's bound
-context and concurrency. The PRO 6000 config remains a separate hardware experiment
-until a product route and its actual qualification exist.
+`stage_release.py --lane-template`, alongside the runtime's full pins and a fresh
+`--lane-receipt` bound to this configuration. Freeze the comparison plan for
+the candidate and ready predecessor under the `rtx5090-model-change-plan`
+scope decision. Supply the plan, independent GPU custody record and passing card
+with its candidate seal to `release.py candidate --model-change DIR` (or include
+all three in the runtime handoff). The same weights and model ID do not let a
+larger profile reuse the 131K receipts, card or seal. See
+[RELEASES.md](../../docs/RELEASES.md) for the other product gates.
 
-The three new product candidates declare request-log schema 35. PR 206's original
-`qwen4.json` remains schema 34. Pinned upstream `8c115d92` declares schema 33; the rebased fork at
+Staging projects the server model ID and window into both OMP routes. Promotion
+sets both container provider admission aliases from the selected concurrency;
+live client acceptance uses the bound model ID, context and concurrency even
+before the guide is promoted. The PRO 6000 config remains a hardware experiment,
+not a product lane.
+
+Only the three new RTX 5090 candidate shapes bind request-log schema 35.
+[PR #206](https://github.com/alphastorm/omp-ninfer/pull/206)'s original 131K
+`qwen4.json` remains bound to schema 34. Pinned upstream `8c115d92` declares schema 33; the rebased fork at
 [`165e671e`](https://github.com/alphastorm/ninfer/blob/165e671e8176c459d781a3397463d6659526e593/src/serve/request_log.h)
 declares schema 35. Its schema change adds structured fields to `request_error.error`;
 `server_start` and `request_done` retain schema 34's fields. The local ablation and
 campaign consumers now classify that exact compatibility, preserve the shared-pool
-capacity semantics, and still refuse a terminal `numerical_failure` or an unknown
-future schema/field. This admits the new runtime's log format, not a product release:
+capacity semantics, and still refuse a terminal `numerical_failure`, an unknown
+schema or an unclassified startup field. This admits the new log format, not a product release:
 the actual source/binary/model/configuration bindings, hardware measurements and
 fresh durability qualification remain required. No logs are relabelled as another schema.

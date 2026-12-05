@@ -73,13 +73,38 @@ class ContextCapacityTests(unittest.TestCase):
                 self.assertTrue(any(message in error for error in lane_template_errors(lane)))
 
     def test_new_candidates_bind_schema35_without_relabelling_the_original_template(self):
-        self.assertEqual(load("qwen4")["request_log_schema_version"], 34)
+        original = load("qwen4")
+        self.assertEqual(original["request_log_schema_version"], 34)
+        self.assertEqual(lane_template_errors(original), [])
+        original["request_log_schema_version"] = 35
+        self.assertTrue(any("schema 34" in error for error in lane_template_errors(original)))
         for name in ("qwen4-256k-fp8-c2", "qwen4-512k-fp8-c1", "qwen4-1m-nvfp4-c1"):
             lane = load(name)
             self.assertEqual(lane["request_log_schema_version"], 35)
             self.assertEqual(lane_template_errors(lane), [])
-            lane["request_log_schema_version"] = 36
-            self.assertTrue(any("schema 34 or 35" in error for error in lane_template_errors(lane)))
+            for schema in (34, 35.0, 36):
+                with self.subTest(name=name, schema=schema):
+                    lane["request_log_schema_version"] = schema
+                    self.assertTrue(any("schema 35" in error for error in lane_template_errors(lane)))
+        lane = load("qwen4-512k-fp8-c1")
+        option(lane, "--max-context", "500000")
+        self.assertTrue(any("only for the three" in error for error in lane_template_errors(lane)))
+
+    def test_context_policy_must_cover_the_scheduler_and_keep_the_template_closed(self):
+        lane = load("qwen4-256k-fp8-c2")
+        for policy, message in (
+            (None, "requires full-context and retained-session counts"),
+            ({"full_context_requests": 2}, "requires full-context and retained-session counts"),
+            ({**lane["context_policy"], "other": 1}, "requires full-context and retained-session counts"),
+            ({"full_context_requests": 1, "retained_full_contexts": 2}, "must equal scheduler concurrency"),
+            ({"full_context_requests": 2, "retained_full_contexts": 1}, "must equal scheduler concurrency"),
+            ({"full_context_requests": 2, "retained_full_contexts": True}, "must equal scheduler concurrency"),
+        ):
+            with self.subTest(policy=policy):
+                self.assertTrue(any(message in error for error in lane_template_errors({**lane, "context_policy": policy})))
+        self.assertTrue(any("unsupported fields" in error for error in lane_template_errors({**lane, "unknown": 1})))
+        self.assertTrue(any("requires full-context and retained-session counts" in error for error in
+                            lane_template_errors({key: value for key, value in lane.items() if key != "context_policy"})))
 
     def test_truncated_or_missing_long_context_values_return_validation_errors(self):
         for flag in ("--context-capacity", "--host-cache-capacity", "--kv-dtype"):
@@ -179,6 +204,13 @@ class CountedContextTests(unittest.TestCase):
         result = gate_long_context(lane, path, None)
         self.assertEqual(result["status"], "failed")
         self.assertFalse(result["counter_matches_generation"])
+        actual[0] = fixture["counted_prompt_tokens"]
+        path = self.fixture_path({**fixture, "reserved_tokens": 8192})
+        result = gate_long_context(lane, path, None)
+        self.assertTrue(result["counter_matches_generation"])
+        self.assertFalse(result["context_size_passed"])
+        with self.assertRaisesRegex(ValueError, "cannot override"):
+            gate_long_context(lane, path, None, request_options={"reasoning": {"effort": "low"}})
         with self.assertRaisesRegex(ValueError, "fixture ceiling"):
             gate_long_context(lane, path, None, maximum_context_tokens=1048576)
 

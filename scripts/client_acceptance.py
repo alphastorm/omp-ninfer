@@ -332,6 +332,8 @@ def main(argv=None):
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.error(str(error))
         context_window, concurrency = runtime_configuration["max_context"], runtime_configuration["concurrency"]
+        if model_id is not None and model_id != runtime_configuration["public_model_id"]:
+            parser.error("--model-id must match the selected RTX 5090 release profile")
     if args.lane in ("rtx3090-native", "rtx4090-native") and not args.local_rehearsal:
         from verify_release import native_profile, product_version
         release = args.release or json.loads((ROOT / "compatibility.json").read_text(encoding="utf-8"))["product_release"]

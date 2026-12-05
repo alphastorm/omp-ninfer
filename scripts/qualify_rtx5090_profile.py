@@ -97,6 +97,8 @@ def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None, *,
     counted = isinstance(fixture_data, dict) and fixture_data.get("artifact_type") == "omp_ninfer_counted_responses_fixture"
     expected, expected_count = EXPECTED_LONG, None
     if counted:
+        if request_options:
+            raise ValueError("counted fixture prefill cannot override the counted request")
         if maximum_context_tokens is not None and maximum_context_tokens != fixture_data["maximum_context_tokens"]:
             raise ValueError("counted fixture ceiling must match the candidate context ceiling")
         maximum_context_tokens = fixture_data["maximum_context_tokens"]
@@ -119,6 +121,8 @@ def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None, *,
     usage = ({"prompt_tokens": document["usage"]["input_tokens"], "completion_tokens": document["usage"]["output_tokens"]}
              if counted else document["usage"])
     completion_budget = payload["max_output_tokens" if counted else "max_completion_tokens"]
+    if counted:
+        completion_budget = max(completion_budget, fixture_data["reserved_tokens"])
     count_matches = expected_count is None or usage["prompt_tokens"] == expected_count
     size_passed = (usage["prompt_tokens"] >= minimum_prompt_tokens
                    and (maximum_context_tokens is None

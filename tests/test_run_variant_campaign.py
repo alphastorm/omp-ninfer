@@ -466,6 +466,22 @@ class StartupSchemaTests(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.CampaignError, "unsupported request-log"):
             self.bind(record)
 
+    def test_schema35_binds_fp8_and_nvfp4_as_distinct_kv_formats(self):
+        for dtype, other in (("fp8", "nvfp4"), ("nvfp4", "fp8")):
+            with self.subTest(dtype=dtype):
+                manifest = test_manifest()
+                manifest["lanes"][LANE]["arms"][0]["kv_dtype"] = dtype
+                matrix = matrix_for(manifest)
+                record = self.shared_pool_fixture(35)
+                record["engine"]["kv_cache"] = dtype
+                args = {"spec": matrix.spec("inc"), "matrix": matrix, "model": MODEL,
+                        "instance_id": record["server_instance_id"]}
+                binding = MODULE.bind_server_start(record, **args)
+                self.assertEqual(binding["configuration"]["engine"]["kv_cache"], dtype)
+                record["engine"]["kv_cache"] = other
+                with self.assertRaisesRegex(MODULE.CampaignError, "engine.kv_cache mismatch"):
+                    MODULE.bind_server_start(record, **args)
+
     def test_schema35_structured_numerical_failure_cannot_produce_a_success_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             trace, log = write_arm_fixtures(Path(tmp), "inc", prefill_rate=3000.0,
@@ -477,6 +493,11 @@ class StartupSchemaTests(unittest.TestCase):
                 record.update(artifact_type="ninfer_serve_request_log", schema_version=35)
             log.write_text("\n".join(map(json.dumps, records)) + "\n")
             self.assertEqual(MODULE.summarize_arm(trace, log, matrix=matrix_for())["status"], "completed")
+            records[-1]["schema_version"] = 36
+            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+            with self.assertRaisesRegex(MODULE.CampaignError, "terminal log schema differs"):
+                MODULE.summarize_arm(trace, log, matrix=matrix_for())
+            records[-1]["schema_version"] = 35
             failed = {key: value for key, value in records[-1].items()
                       if key not in ("result", "timings_seconds", "speculative")}
             failed.update(event="request_error", error={"status": 500, "type": "server_error",

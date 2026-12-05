@@ -16,10 +16,17 @@ FAMILY_ARTIFACTS = {"qwen38": "qwen3_8_27b.ninfer", "qwen4": "qwen4_35b_a3b.ninf
 # Qwen4-35B-A3B, 10 QSA layers. A page holds 64 tokens; these are stored history
 # bytes, not weights or the complete allocation. Source and arithmetic are in
 # examples/qwen4-long-context/README.md. Reserve additional State/allocator space.
+QWEN4_BASE_CONTEXT = 131072
 QWEN4_MAX_CONTEXT = 1048576
+QWEN4_LONG_CONTEXT_LOG_SCHEMA = 35
 QWEN4_KV_BYTES_PER_TOKEN = {"fp8": 10960, "k8v4": 8680, "nvfp4": 6400}
 QWEN4_STATE_RESERVE_BYTES = 128 * 1024**2
 QWEN4_POOL_RESERVE_BYTES = 1024**3
+
+
+def uses_qwen4_long_context(runtime: dict) -> bool:
+    window = runtime.get("maximum_context_tokens")
+    return runtime.get("public_model_id") == "q4-ninfer" and type(window) is int and window > QWEN4_BASE_CONTEXT
 
 
 def context_budget(lane: dict) -> dict:
@@ -43,8 +50,8 @@ def context_budget(lane: dict) -> dict:
     if not isinstance(policy, dict) or set(policy) != {"full_context_requests", "retained_full_contexts"}:
         raise ValueError("long-context candidate requires full-context and retained-session counts")
     active, retained = policy["full_context_requests"], policy["retained_full_contexts"]
-    if type(active) is not int or type(retained) is not int or not 1 <= active <= concurrency or retained < active:
-        raise ValueError("invalid full-context or retained-session counts")
+    if type(active) is not int or type(retained) is not int or not 1 <= active == concurrency <= retained:
+        raise ValueError("full-context count must equal scheduler concurrency, with at least as many retained sessions")
     if not 1 <= window <= QWEN4_MAX_CONTEXT:
         raise ValueError("Qwen4 context exceeds the pinned artifact's 1,048,576-token domain")
     dtype = value("--kv-dtype")

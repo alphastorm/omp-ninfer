@@ -1114,6 +1114,15 @@ def request_log_schema(start: Mapping[str, Any]) -> int:
     return version
 
 
+def require_terminal_log_schema(record: Mapping[str, Any], start: Mapping[str, Any]) -> None:
+    """A correlated terminal cannot use a different wire schema than its server_start."""
+    version = start["schema_version"]
+    if version >= 34 or "schema_version" in record:
+        if (type(record.get("schema_version")) is not int or record["schema_version"] != version
+                or record.get("artifact_type") != start["artifact_type"]):
+            raise AblationError("request terminal log schema differs from server_start")
+
+
 def safe_configuration_section(
     start: Mapping[str, Any], section: str, schema_version: int
 ) -> dict[str, Any]:
@@ -1384,6 +1393,7 @@ def summarize_arm(
     rows: list[dict[str, Any]] = []
     for request_id, trace in sorted(wanted.items(), key=lambda item: item[1]["step_id"]):
         record = latest[request_id]
+        require_terminal_log_schema(record, starts[record["server_instance_id"]])
         request = record.get("request")
         result = record.get("result")
         timings = record.get("timings_seconds")

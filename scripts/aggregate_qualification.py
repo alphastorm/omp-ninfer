@@ -40,6 +40,7 @@ from qualification_bundle import (Bundle, BundleError, IDENTITY_FIELDS, Inputs, 
                                   decisions as bound_decisions, dispositions, field, json_bytes, load_bundles, native_rows,
                                   public_scan, relative, require, sha)
 from release_io import atomic_write, git
+from release_profiles import uses_qwen4_long_context
 
 ARMS = ("A0", "B1", "B2", "A3")
 SCENARIOS = ("running", "rollback", "repair")
@@ -489,6 +490,10 @@ def verify_runtime(inputs: Inputs, root: Path, release: str, manifest: dict[str,
     require(receipt.get("status") == "passed" and receipt["identity"]["patch_stack_sha"] == component["source_commit"]
             and receipt["identity"]["binary_sha256"] == component["server_binary_sha256"],
             file, "/composition/behavioral_qualification", "runtime receipt differs")
+    if uses_qwen4_long_context(manifest["runtime_identity"]):
+        errors: list[str] = []
+        verifier.validate_rtx5090_receipt_identity(manifest, receipt, errors)
+        require(not errors, file, "/composition/behavioral_qualification", "; ".join(errors))
     for key in ("runtime_base_receipt", "publication_receipt", "artifact_authentication"):
         inputs.binding(root, packaging[key], file)
     for edge in q["observed_gates"].values():

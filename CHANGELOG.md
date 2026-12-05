@@ -13,11 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   experimental 1M NVFP4/C1, plus a runnable 1M FP8/C4 RTX PRO 6000 experiment.
   Long-context staging checks shared Device/Host budgets separately from the
   per-request window. These are candidate settings, not hardware qualifications.
-- Project candidate context and admission limits into live RTX 5090 client
-  acceptance and promoted client configuration; add counted near-ceiling retrieval
-  fixtures and explicit size gates for long-context qualification.
-- Classify the rebased fork's request-log schema 35 for the new candidates, preserving
-  schema 34's startup/capacity binding and rejection of terminal numerical failures.
+- Use the selected release's model ID, context and admission limits in both RTX 5090
+  client routes and live acceptance. Add counted near-ceiling retrieval fixtures.
+- Bind request-log schema 35 only to the three new RTX 5090 candidates. The original
+  131K Qwen4 template remains on schema 34, and numerical failures still fail both.
+- Require a fresh configuration-bound lane receipt and frozen, independently
+  captured comparison with a passing card and matching seal before admitting a
+  larger Qwen4 profile, even when its weights and model ID are unchanged.
 - Mark v0.21.0 as the published release across the README, facts, roadmap, release history,
   upstream watch, reference docs, site, and brand assets; front-door install links point to
   `v0.21.0` and `docs/QUICKSTART.md` on `main`.

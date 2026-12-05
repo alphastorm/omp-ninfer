@@ -38,13 +38,15 @@ LONG_PREFILL_MIN_TOKENS = 4096
 LONG_PREFILL_STEP = "responses_long_replay"
 ROLES = ("incumbent", "candidate", "control")
 QUALITY_GATES = ("byte-equivalent", "role-corpus")
-KV_DTYPES = ("bf16", "int8", "rk2v4-e8")
 # CLI --kv-dtype value -> names the engine reports in server_start engine.kv_cache.
 ENGINE_KV_NAMES = {
     "bf16": frozenset({"bf16"}),
     "int8": frozenset({"int8", "int8-group64"}),
     "rk2v4-e8": frozenset({"rk2v4-e8"}),
+    "fp8": frozenset({"fp8"}),
+    "nvfp4": frozenset({"nvfp4"}),
 }
+KV_DTYPES = tuple(ENGINE_KV_NAMES)
 SPECULATIVE_BACKENDS = ("none", "mtp", "dflash2")
 LABEL_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
 
@@ -595,6 +597,7 @@ def summarize_arm(
     rows: list[dict[str, Any]] = []
     for request_id, trace in sorted(wanted.items(), key=lambda item: item[1]["step_id"]):
         record = latest[request_id]
+        corpus.require_terminal_log_schema(record, starts[record["server_instance_id"]])
         request = record.get("request")
         result = record.get("result")
         timings = record.get("timings_seconds")
