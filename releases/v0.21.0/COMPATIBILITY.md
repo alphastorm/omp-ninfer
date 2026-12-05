@@ -3,15 +3,15 @@
 
 Authority: `omp-ninfer-v0.7.3-qualified-1`
 Product release: `v0.21.0`
-Composition: **v0.21.0 upstream OMP v19.4.4 client acceptance pending**
+Composition: **qualified**
 
 Client status is independent from each GPU runtime qualification. `preview` is not a support claim.
 
 | Profile | Client | Runtime | Transport | Adapter | Status | Installable | Acceptance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `darwin-remote-ssh` | macOS 27 arm64 — upstream `v19.4.4` [`omp-darwin-arm64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64) (sha256 `6a1e00c7cfc5`) | `qwen38-5090-v0.13.0` | `ssh-loopback` | `darwin-remote-ssh` | **preview** | no | pending |
-| `windows-docker-local` | Windows 11 x64 — upstream `v19.4.4` [`omp-windows-x64.exe`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe) (sha256 `1d45dcd283fb`) | `qwen38-5090-v0.13.0` | `local-loopback` | `windows-docker-local` | **preview** | no | pending |
-| `linux-docker-local` | Linux under WSL2 x64 — upstream `v19.4.4` [`omp-linux-x64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64) (sha256 `4dd0a99606de`) | `qwen38-5090-v0.13.0` | `local-loopback` | `linux-docker-local` | **preview** | no | pending |
+| `darwin-remote-ssh` | macOS 27 arm64 — upstream `v19.4.4` [`omp-darwin-arm64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64) (sha256 `6a1e00c7cfc5`) | `qwen38-5090-v0.13.0` | `ssh-loopback` | `darwin-remote-ssh` | **preview** | no | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/darwin-arm64-19.4.4.json) |
+| `windows-docker-local` | Windows 11 x64 — upstream `v19.4.4` [`omp-windows-x64.exe`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe) (sha256 `1d45dcd283fb`) | `qwen38-5090-v0.13.0` | `local-loopback` | `windows-docker-local` | **qualified** | yes | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/windows-x64-19.4.4.json) |
+| `linux-docker-local` | Linux under WSL2 x64 — upstream `v19.4.4` [`omp-linux-x64`](https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64) (sha256 `4dd0a99606de`) | `qwen38-5090-v0.13.0` | `local-loopback` | `linux-docker-local` | **qualified** | yes | [receipt](https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/linux-x64-19.4.4.json) |
 
 ## Native runtime variants
 
@@ -50,7 +50,6 @@ Limitations:
 - macOS manual SSH preview.
 
 Blockers:
-- upstream OMP v19.4.4 client acceptance is pending
 
 ### `windows-docker-local`
 
@@ -60,7 +59,6 @@ Limitations:
 - Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.
 
 Blockers:
-- upstream OMP v19.4.4 client acceptance is pending
 
 ### `linux-docker-local`
 
@@ -71,7 +69,6 @@ Limitations:
 - Linux x64 under WSL2 only; no separate native Linux OS or Linux vision claim.
 
 Blockers:
-- upstream OMP v19.4.4 client acceptance is pending
 
 ## Composition blockers
 

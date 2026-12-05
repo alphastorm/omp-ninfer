@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "release": "v0.21.0",
-  "status": "candidate",
+  "status": "ready",
   "channel": "public",
   "audience": "public",
   "product": {
@@ -15,7 +15,7 @@
     "omp": {
       "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
       "compatibility_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/compatibility.json",
-      "compatibility_sha256": "5d66e1f95aed3cc67400bd39b782d8d94142d10e0930c072c2f5f8bbeaaa2f80",
+      "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
       "distribution_kind": "upstream-release",
       "upstream_repository": "https://github.com/can1357/oh-my-pi",
       "upstream_tag": "v19.4.4",
@@ -219,10 +219,10 @@
   },
   "qualification": {
     "summary": "qualification.json",
-    "summary_sha256": "5f46b5e0767faf8f706e004bbf2cfa40889dbe23aa4984e90de8317ba91b0e10",
+    "summary_sha256": "f9bc002931517b02ca88180788b0e6d5cefe78dc67ded3fd61561ab6517a72b1",
     "public_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/releases/v0.21.0/qualification.json",
     "runtime_release_eligible": true,
-    "external_installation_passed": false
+    "external_installation_passed": true
   },
   "installation": {
     "mode": "native-windows-docker-local",
@@ -251,11 +251,7 @@
       "NInfer native v0.8.0-qwen38-4090-beta.5; package sha256:89f14b7b7b3b340c9afb7c37f97722b23f3dbbc122b809789c1685ff12fb111c",
       "OMP client: unmodified upstream Oh My Pi v19.4.4; no client published here"
     ],
-    "blockers": [
-      "external-installation acceptance has not been rerun against the published v0.7.0-qwen38-5090-beta.9 component and runtime image dc89893b; the composed acceptance receipt is absent until it is",
-      "current product council review and combined review ledger",
-      "receipt audit reconciliation and immutable evidence pins"
-    ],
-    "external_installation_qualified": false
+    "blockers": [],
+    "external_installation_qualified": true
   }
 }

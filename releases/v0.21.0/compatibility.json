@@ -3,7 +3,7 @@
   "authority_id": "omp-ninfer-v0.7.3-qualified-1",
   "product_release": "v0.21.0",
   "composition": {
-    "status": "v0.21.0 upstream OMP v19.4.4 client acceptance pending",
+    "status": "qualified",
     "lifecycle_repository": "https://github.com/can1357/oh-my-pi",
     "lifecycle_source_release": "https://github.com/can1357/oh-my-pi/releases/tag/v19.4.4",
     "lifecycle_source_commit": "a9fcb2a51bc7fc9f35796d872ade47c9298e114e",
@@ -41,10 +41,11 @@
         "Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.",
         "macOS manual SSH preview."
       ],
-      "blockers": [
-        "upstream OMP v19.4.4 client acceptance is pending"
-      ],
-      "acceptance_receipt": null,
+      "blockers": [],
+      "acceptance_receipt": {
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/darwin-arm64-19.4.4.json",
+        "sha256": "f9f65d6623562a30107256baaf3b42c5f925ffac19450a99e0e6af7b47f7100c"
+      },
       "client_distribution": {
         "distribution_kind": "upstream-release",
         "upstream_repository": "https://github.com/can1357/oh-my-pi",
@@ -115,7 +116,7 @@
     {
       "id": "windows-docker-local",
       "adapter": "windows-docker-local",
-      "status": "preview",
+      "status": "qualified",
       "transport": "local-loopback",
       "commands": [
         "doctor",
@@ -128,7 +129,7 @@
         "support-bundle"
       ],
       "silent_cloud_fallback": false,
-      "installable": false,
+      "installable": true,
       "support_owner": "alphastorm/omp-ninfer",
       "product_release": "v0.21.0",
       "aliases": [
@@ -139,10 +140,11 @@
       "limitations": [
         "Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers."
       ],
-      "blockers": [
-        "upstream OMP v19.4.4 client acceptance is pending"
-      ],
-      "acceptance_receipt": null,
+      "blockers": [],
+      "acceptance_receipt": {
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/windows-x64-19.4.4.json",
+        "sha256": "3c33b99292b0e9654bee670990d8ca68a147701caba9d0c24f44fc3bd1a4279f"
+      },
       "client_distribution": {
         "distribution_kind": "upstream-release",
         "upstream_repository": "https://github.com/can1357/oh-my-pi",
@@ -213,7 +215,7 @@
     {
       "id": "linux-docker-local",
       "adapter": "linux-docker-local",
-      "status": "preview",
+      "status": "qualified",
       "transport": "local-loopback",
       "commands": [
         "doctor",
@@ -226,7 +228,7 @@
         "support-bundle"
       ],
       "silent_cloud_fallback": false,
-      "installable": false,
+      "installable": true,
       "support_owner": "alphastorm/omp-ninfer",
       "product_release": "v0.21.0",
       "aliases": [
@@ -238,10 +240,11 @@
         "Fresh stock OMP 19.4.4 platform and candidate-bound documented-route acceptance is required; no predecessor client execution transfers.",
         "Linux x64 under WSL2 only; no separate native Linux OS or Linux vision claim."
       ],
-      "blockers": [
-        "upstream OMP v19.4.4 client acceptance is pending"
-      ],
-      "acceptance_receipt": null,
+      "blockers": [],
+      "acceptance_receipt": {
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/linux-x64-19.4.4.json",
+        "sha256": "dc958a99a11386a1f238815b1d560e9fbc688dac17deb3c4d678399848e94315"
+      },
       "client_distribution": {
         "distribution_kind": "upstream-release",
         "upstream_repository": "https://github.com/can1357/oh-my-pi",

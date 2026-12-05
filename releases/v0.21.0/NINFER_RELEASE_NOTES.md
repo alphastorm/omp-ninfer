@@ -23,7 +23,7 @@ Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried uncha
 
 ## What changed for users
 
-- **Shared client request limits need the OMP daemon.** The configured C1/C2 provider limits are unchanged. With the daemon reachable, independent stock client processes queued excess requests before dispatch in the macOS loopback rehearsal. When daemon access was denied, the limits applied per process only. Restore daemon access before relying on a shared client queue.
+- **Shared client request limits need a reachable stock daemon.** The configured C1/C2 provider limits are unchanged. In the macOS loopback rehearsal, independent stock client processes queued excess requests before dispatch while the daemon was reachable. Without it, each client process enforces the configured limit on its own, as 18.20.2 always did. Restore daemon access before relying on a shared client queue.
 - **Keep the local Responses configuration.** The declared effort list is unchanged; `high` selects `medium`, and ordinary `off` selects `low`. Keep stateful Responses, omit encrypted reasoning and reasoning summaries, and clear `PI_OPENAI_STATEFUL`. Chaining can use `store=true` without enabling stored-response polling. A rejected stale anchor can replay full input without changing providers. Do not opt in to server-side compaction or result polling.
 - **Keep fail-closed settings and local-only credentials.** The structured HTTP 400 context-overflow code and HTTP 413 can trigger local history compaction; compactable mock histories continued on the selected model and irreducible ones failed visibly. The retry and fallback pins do not remove bounded same-endpoint transport attempts. A local outage must not switch models or providers.
 - **Prompt and tool projection changed.** The macOS comparison observed different system instructions and a different advertised read tool. Replacing the client does not establish warm reuse, tool-execution equivalence, or model quality on any lane.
@@ -31,7 +31,7 @@ Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried uncha
 ## Upgrade from v0.20.0
 
 1. Use the [immutable v0.20.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/docs/QUICKSTART.md) until v0.21.0 is published. Then clone tag `v0.21.0` and run `python3 scripts/verify_release.py --require-ready` (`py -3 scripts\verify_release.py --require-ready` on Windows). Install only from a tag that passes.
-2. Verify the appropriate stock binary against the [client descriptor](qualification/client-components.json) before replacing it. Keep the model fragments and `fail-closed.yml`, clear `PI_OPENAI_STATEFUL`, and do not run `omp update`.
+2. Verify the appropriate stock binary against the [client descriptor](qualification/client-components.json) before replacing it. Keep a copy of the installed 18.20.2 client binary (Windows `omp.exe`, Linux and macOS `omp`) so rollback does not depend on re-downloading it. Keep the model fragments and `fail-closed.yml`, clear `PI_OPENAI_STATEFUL`, and do not run `omp update`.
 3. RTX 5090: stop the v0.20.0 container with its own published stop script and use this release's launcher with `checkpoints-v021`. The image is unchanged. Preserve `checkpoints-v020` and all older stores for rollback. Replay client transcripts rather than importing checkpoint generations into the new store.
 4. Native Windows: keep an existing matching beta.5 installation, key, and checkpoint roots. There is no native runtime or store migration for this upgrade. Use the verified native installer for a clean setup, stopping the other native lane first. Rolling back only OMP does not require a native runtime rollback.
 
@@ -46,10 +46,25 @@ The [host-free client review](../../docs/measurements/2026-12-05-omp-1944-client
 ## Limitations
 
 - macOS remains manual-SSH preview; Linux client coverage is WSL2 only. Image input is limited to macOS and Windows clients on the RTX 5090 container lane.
-- Shared client admission requires daemon access. Native lanes serve sequentially; C2 means two active requests in one serving lane, not two serving GPUs.
+- Shared client admission requires a reachable stock daemon; without it, limits apply per process. The fail-closed example does not check the daemon ([#210](https://github.com/alphastorm/omp-ninfer/issues/210)). Native lanes serve sequentially; C2 means two active requests in one serving lane, not two serving GPUs.
 - Checkpoint saves are best effort. Restore requires the bound runtime, model, configuration and key. Within one authenticated key principal, use unique, high-entropy session keys; do not share that principal among mutually untrusted clients.
 - No predecessor waiver, live-client acceptance, public install or product review passes this release. Publication and production promotion are separate operator decisions.
 
 ## Acceptance
 
-No new live results are claimed here. The frozen guide requires fresh execution on all five documented routes and all three stock-client platforms, both native public installs and campaigns, and independent restoration. Prove cross-process queueing with the daemon available on each platform; separately observe the no-daemon limit. Check typed tools, continuation and restart, compaction with control recall, and visible local outage. The host-free rehearsal is not a substitute for those results.
+Owner-operated, tester-equivalent acceptance of frozen candidate `c35c05eda9669ae773e7c37b7ae7f747b28db0c2` closed on 2026-12-05. It is not independent external-user acceptance.
+
+| Documented route | Executable blocks | Result |
+| --- | --- | --- |
+| RTX 5090 container host | 2 | passed |
+| macOS arm64 client over a manual SSH tunnel (preview) | 10 | passed |
+| Native Windows x64 client | 5 | passed |
+| RTX 4090 native, `v0.8.0-qwen38-4090-beta.5` (`C1`) | 7 | passed |
+| RTX 3090 native, `v0.8.0-qwen38-3090-beta.5` (`C2`) | 7 | passed |
+
+- Stock OMP 19.4.4 platform checks: macOS arm64 passed (preview), Windows x64 passed and WSL2 Linux x64 passed ([macOS](acceptance/darwin-arm64-19.4.4.json), [Windows](acceptance/windows-x64-19.4.4.json), [Linux](acceptance/linux-x64-19.4.4.json)). Acceptance does not separately prove shared queueing through the stock daemon.
+- The RTX 5090 window held the production lane for 437.007 s; the native windows held their lanes for 538.745 s (RTX 4090) and 1469.7 s (RTX 3090). Independent restoration passed: the same incumbent container, immutable image, checkpoint mounts, restart policy, Windows and WSL2 health and fleet health were checked; both stopped native canonical lineages, documented stages, tasks, power, leases, processes, listeners, holds and client files matched their before-window census.
+- Native post-route campaigns and anonymous public installs: RTX 4090 C1: sequential fleet branches 4; transient retries 0; compaction, concurrent fanout, subagent and session overlap proofs not exercised for the C1 profile; anonymous public install passed. RTX 3090 C2: sequential fleet branches 4; transient retries 0; committed compactions 2; fanout HTTP 200 count 5; HTTP 503 count 0; subagents proof passed (max in flight 2, overlap 31.815 s); sessions proof passed (max in flight 2, overlap 20.924 s); anonymous public install passed.
+- Reviews: `CR-20261205T051912Z-1919cbfc-product` closed-by-disposition after reviewing guide candidate `1919cbfc84ccfedebcf35592b58d077809fe293e`; frozen candidate `c35c05eda9669ae773e7c37b7ae7f747b28db0c2` adds only two acceptance-tooling fixes for the stock 19.4.4 client: the daemon teardown join found during that review and a parallel proof setting the client removed. Deferred product residuals: https://github.com/alphastorm/omp-ninfer/issues/207, https://github.com/alphastorm/omp-ninfer/issues/208, https://github.com/alphastorm/omp-ninfer/issues/209 and https://github.com/alphastorm/omp-ninfer/issues/210. The combined content-safe ledger is [review/runtime-ledger.json](review/runtime-ledger.json).
+
+The final receipt audit, the platform, acceptance and manifest pins and the strict ready check bind these receipts. No predecessor acceptance receipt, waiver, transcript or review approval is renewed. macOS remains preview, Linux evidence stays WSL2-scoped, vision remains RTX 5090 container-only, and native lanes remain sequential on their shared port. Promoting an existing production deployment to these components is a separate operator decision.

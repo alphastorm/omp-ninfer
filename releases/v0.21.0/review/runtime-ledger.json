@@ -1,0 +1,379 @@
+{
+  "artifact_type": "omp_ninfer_review_ledger",
+  "schema_version": 1,
+  "release": "v0.21.0",
+  "as_of": "2026-12-05",
+  "status": "closed-by-disposition",
+  "approval_granted": true,
+  "publication_authorized": false,
+  "public_route_acceptance_granted": false,
+  "scope": "Closed product full council CR-20261205T051912Z-1919cbfc-product (closed-by-disposition) with route stage candidate c35c05eda9669ae773e7c37b7ae7f747b28db0c2. Product release-path residuals are tracked in https://github.com/alphastorm/omp-ninfer/issues/207, https://github.com/alphastorm/omp-ninfer/issues/208, https://github.com/alphastorm/omp-ninfer/issues/209 and https://github.com/alphastorm/omp-ninfer/issues/210. This is not approval of a later executable subject, publication, or independent public-user acceptance; no human waivers are recorded.",
+  "product_tooling": {
+    "repository": "https://github.com/alphastorm/omp-ninfer",
+    "review_id": "CR-20261205T051912Z-1919cbfc-product",
+    "review_sequence_id": "omp-ninfer-v0.21.0-product",
+    "review_class": "full-council",
+    "status": "closed-by-disposition",
+    "reviewed_commit": "1919cbfc84ccfedebcf35592b58d077809fe293e",
+    "base_commit": "c673a7da5c65bdea6bcb51568a62372308dffa2c",
+    "subject_digest": "fdfbea2a9a153f8b5739f5fa3f6cfbf97deaa65c693418af48b6b265f476e18a",
+    "resolver_subject_digest": "229a7a2d1839f9c67cb1c30ada1b67040d6de9936a774ff75489a8de0e1da95b",
+    "resolver_assignments": [
+      {
+        "reviewer_id": "daybreak-blue",
+        "selectionClass": "strong",
+        "role": "strong_critic",
+        "independence_class": "cross_family",
+        "authority": "independent_evidence",
+        "model": "openai-codex/gpt-6-sol:max",
+        "model_family": "gpt"
+      },
+      {
+        "reviewer_id": "gemini-carbon",
+        "selectionClass": "strong",
+        "role": "strong_critic",
+        "independence_class": "cross_family",
+        "authority": "independent_evidence",
+        "model": "antigravity-cli/gemini-4-carbon:medium",
+        "model_family": "gemini"
+      },
+      {
+        "reviewer_id": "gpt-astra",
+        "selectionClass": "supplement",
+        "role": "supplement",
+        "independence_class": "cross_family",
+        "authority": "supplemental_evidence",
+        "model": "openai-codex/gpt-6.2-astra:max",
+        "model_family": "gpt"
+      },
+      {
+        "reviewer_id": "claude-mythos",
+        "selectionClass": "supplement",
+        "role": "lead_family_security",
+        "independence_class": "same_lineage_blind_sample",
+        "authority": "supplemental_evidence",
+        "model": "anthropic/claude-mythos-5-2:max",
+        "model_family": "claude"
+      }
+    ],
+    "receipt_digests": {
+      "close-report.md": "3887ac5e35203893e0d545dc0a925e7550c6e5f47aaee40deb4f5fa6bf89951f",
+      "ledger.md": "eeeb1fe3e3d97268e672e51c8ef0d60dad76aaf640660762dff6a487474996b8",
+      "review-record.json": "bc744a75eb30e0da0f5844f797833d046fbb6c3a020f7f26e223261ece3c9272",
+      "frozen-subject.json": "cf1335e9f25ecd59f1db38fc8426094a75648d15ca85d3834d7e28fe5d017297",
+      "resolver-receipt.json": "a21636b5fdf88d17232b0d9ca247353499f0ef3efcb77f7d6b5a7f2fa11e3be2",
+      "panel-selection.json": "9c3e31c0e767253c2e55bc9f5f5aae6efd0452c73772b553dc4c61086710b955",
+      "daybreak-blue.json": "c46b78ce2bcfae6ebea89e9e950311633e16d402d97269b4f46fedfc6562cbed",
+      "gemini-carbon.json": "88fefe0e727c164ff97c5de5d5078fa80f2088bff245b8d39c5a19901bc10207",
+      "gpt-astra.json": "d5d36b789aecd68d8536f3627a95bb4e378ef4b7237d46dd193ebca8f0ed9bd6",
+      "claude-mythos.json": "a6a0cd4a4333e7074fb91d2a9da0f103a772786edd69eeff20aa41d8875b8eb5",
+      "review-dispatch-envelope.attempt-1.json": "6b768889018b9c99a5741c2a4760bd9e5fed570ef651e4077b3685bbfc6d34b8"
+    },
+    "reviewer_results": {
+      "daybreak-blue": {
+        "summary": "Reviewer text is kept in the private review record bound by digest.",
+        "evidence": [
+          "R1|P2|conf=0.91|",
+          "R2|P2|conf=0.96|",
+          "R3|P2|conf=0.99|"
+        ],
+        "unresolved": [
+          "U1|P1|conf=0.62|"
+        ]
+      },
+      "gemini-carbon": {
+        "summary": "Reviewer text is kept in the private review record bound by digest.",
+        "evidence": [
+          "R1|P2|conf=0.92|",
+          "R2|P2|conf=0.88|",
+          "R3|P3|conf=0.85|"
+        ],
+        "unresolved": [
+          "U1|P2|conf=0.70|",
+          "U2|P2|conf=0.60|"
+        ]
+      },
+      "gpt-astra": {
+        "summary": "Reviewer text is kept in the private review record bound by digest.",
+        "evidence": [
+          "R1|P1|conf=0.99|",
+          "R2|P1|conf=0.99|",
+          "R3|P1|conf=0.99|",
+          "R4|P1|conf=0.99|",
+          "R5|P1|conf=0.99|",
+          "R6|P1|conf=0.99|",
+          "R7|P1|conf=0.98|",
+          "R8|P2|conf=0.99|",
+          "R9|P2|conf=0.99|",
+          "R10|P2|conf=1.00|",
+          "R11|P2|conf=1.00|",
+          "R12|P2|conf=0.99|"
+        ],
+        "unresolved": [
+          "U1|P1|conf=0.97|",
+          "U2|P2|conf=0.90|"
+        ]
+      },
+      "claude-mythos": {
+        "summary": "Reviewer text is kept in the private review record bound by digest.",
+        "evidence": [
+          "R1|P2|conf=0.75|",
+          "R2|P2|conf=0.6|",
+          "R3|P2|conf=0.65|",
+          "R4|P3|conf=0.7|",
+          "R5|P3|conf=0.85|",
+          "R6|P3|conf=0.7|"
+        ],
+        "unresolved": [
+          "U1|P2|conf=0.45|",
+          "U2|P2|conf=0.35|",
+          "U3|P3|conf=0.25|",
+          "U4|P3|conf=0.3|",
+          "U5|P3|conf=0.3|"
+        ]
+      }
+    },
+    "dispositions": {
+      "daybreak-blue-U1": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Equality binding tracked in https://github.com/alphastorm/omp-ninfer/issues/207",
+        "rationale": "The release gate accepts any reviewed commit between the plan commit and the candidate, so the gap exists. In v0.21.0 the only commits between the reviewed subject 1919cbfc and the acceptance candidate are a superseding merge that keeps 1919cbfc in the candidate's history, the merge of this ledger's remediation batch (the daemon teardown join with its Windows proof) and the re-run guide step; the lead verifies the net delta file by file before acceptance. Same root cause as gpt-astra-R2 and claude-mythos-R1. Lead re-rating for this release: P3."
+      },
+      "gpt-astra-R1": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Head-tree proof tracked in https://github.com/alphastorm/omp-ninfer/issues/207",
+        "rationale": "Pull-request jobs ran on the merge commit. For pull request 204 at the reviewed subject the merge commit tree 2e05e9eb equals the head tree and the base d84ab82 is an ancestor of the head, so the nine jobs tested the candidate's exact tree; the lead repeats this check at the remediation candidate. The class remains for a moved base. Lead re-rating for this release: P3."
+      },
+      "gpt-astra-R2": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/207",
+        "rationale": "Duplicate root cause of daybreak-blue-U1. In v0.21.0 the only commits between the reviewed subject 1919cbfc and the acceptance candidate are a superseding merge that keeps 1919cbfc in the candidate's history, the merge of this ledger's remediation batch (the daemon teardown join with its Windows proof) and the re-run guide step; the lead verifies the net delta file by file before acceptance. Lead re-rating for this release: P3."
+      },
+      "gpt-astra-R3": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Confinement tracked in https://github.com/alphastorm/omp-ninfer/issues/208",
+        "rationale": "The acceptance kit writes each attempt's receipts into that attempt's own directory and creates no links between attempts. Only a manual cross-attempt link would exercise the gap, a trusted-operator accident with no producer in our code. Lead re-rating: P2."
+      },
+      "gpt-astra-R4": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Field allowlist tracked in https://github.com/alphastorm/omp-ninfer/issues/208",
+        "rationale": "Route receipts come from the kit's fixed producers, and the private-marker scan run in CI and by the ready gate refuses host names and home paths. The residual is an unknown extra field carrying no such marker. Lead re-rating: P2."
+      },
+      "gpt-astra-R5": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/209",
+        "rationale": "Reachable only by resuming a release group after an interruption with operator edits in between. The v0.21.0 driver completed every group without interruption, and the lead will not edit the release tree mid-group. Lead re-rating: P2."
+      },
+      "gpt-astra-R6": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/209",
+        "rationale": "Only lead-authored prose reaches that exception. This ledger and the release closure contain no repository link with user information or a query string. Lead re-rating: P2."
+      },
+      "gpt-astra-R7": {
+        "severity": "P1",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "The final release notes written at finalize replace the draft acceptance paragraph. They state that shared client request limits need a reachable stock daemon, that without it limits apply per process as they always did with 18.20.2, and that acceptance does not separately prove daemon queueing.",
+        "rationale": "The draft notes asked acceptance to prove daemon queueing that no collector, composer or ready check records. No product behaviour depends on it: 18.20.2 always limited per process, and the plan, manifest and guide state the daemon boundary correctly. Finalize rewrites the notes before any publication, so no reviewed guide or tool byte changes. Same root cause as gemini-carbon-R1. Lead re-rating: P2."
+      },
+      "gpt-astra-U1": {
+        "severity": "P1",
+        "result": "falsified",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "The readiness capture ran from a clean detached checkout of 1919cbfc before any acceptance window or guard existed: 1,061 behavioural tests passed with 6 skips, and it bound pull-request CI run 47478138399 with all nine required jobs passed at that head. The capture record is hashed into this epoch's proof receipt."
+      },
+      "claude-mythos-R1": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/207",
+        "rationale": "Duplicate root cause of daybreak-blue-U1 and gpt-astra-R2. In v0.21.0 the only commits between the reviewed subject 1919cbfc and the acceptance candidate are a superseding merge that keeps 1919cbfc in the candidate's history, the merge of this ledger's remediation batch (the daemon teardown join with its Windows proof) and the re-run guide step; the lead verifies the net delta file by file before acceptance."
+      },
+      "claude-mythos-R2": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tree comparison tracked in https://github.com/alphastorm/omp-ninfer/issues/209",
+        "rationale": "After the superseding merge, the remediation merge and the re-run guide step, the lead merges nothing else into the release branch before the tag; finalize and publish add only release-group commits. Lead re-rating for this release: P3."
+      },
+      "claude-mythos-R3": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Reconciliation tracked in https://github.com/alphastorm/omp-ninfer/issues/209",
+        "rationale": "This ledger gives every one of the 34 reviewer items its own row and disposition under its own id, so the published ledger is complete for v0.21.0. Same root cause as gpt-astra-R8."
+      },
+      "claude-mythos-U1": {
+        "severity": "P2",
+        "result": "design decision",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "reject: outside declared adversary. The declared trust boundary is one trusted owner per host; a hostile non-elevated process under that owner's own account is not in the packet's adversary set."
+      },
+      "claude-mythos-U2": {
+        "severity": "P2",
+        "result": "falsified",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "Off-host probe on linux amd64: stock 18.20.2 loaded the settings 19.4.4 had used, unchanged, and resumed the same version 3 session journal that 19.4.4 wrote. 19.4.4 performs no mandatory in-place migration of settings or version 3 journals."
+      },
+      "daybreak-blue-R1": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Loopback proxy bypass with a regression test tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "Pre-existing since earlier releases and reachable only when the inference host sets an HTTP proxy without a loopback exclusion. The fix changes reviewed launcher bytes after review, so it lands in the next guide."
+      },
+      "daybreak-blue-R2": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "The final release notes tell operators to keep a copy of the installed 18.20.2 client before replacing it. The guide change is tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "Without a retained copy, rollback needs a fresh download of the immutable, hash-pinned 18.20.2 asset, which remains available. The notes advice closes the gap for v0.21.0 readers without changing the reviewed guide. Same root cause as gpt-astra-R12 and claude-mythos-R4."
+      },
+      "daybreak-blue-R3": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/208",
+        "rationale": "The founder's window grant allows no implicit retry, so a third attempt after two restored failures cannot arise in v0.21.0."
+      },
+      "gemini-carbon-R1": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "Same final-notes correction as gpt-astra-R7.",
+        "rationale": "Duplicate root cause of gpt-astra-R7."
+      },
+      "gemini-carbon-R2": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "The final release notes state the daemon condition for shared limits. The example and guide wording change is tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "The fail-closed example predates the stock daemon. Correct notes cover v0.21.0 readers; the example and guide change in the next guide so the reviewed guide stays the accepted one."
+      },
+      "gemini-carbon-U1": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "Before any acceptance window, a remediation candidate makes the two-client concurrency proof and the semantic client harness wait, bounded, until the stock client daemon releases their temporary home before deleting it, keeps both proof clients on one isolated home so they reach one daemon, strips inherited daemon location overrides, and adds a Windows CI job that runs the hash-pinned stock 19.4.4 Windows client through that teardown off GPU.",
+        "rationale": "Upstream source and an off-host linux amd64 probe show the detached daemon outliving each capped client by about three seconds while it keeps its working directory, database and loaded native addon inside the client home. The ordinary census does not see it, but on Windows it blocks deleting the temporary home in the RTX 3090 two-client proof, which the native route treats as a failed probe. Found before any window, so acceptance is not where it is discovered. No runtime, documented route, kit or pinned asset changes."
+      },
+      "gemini-carbon-U2": {
+        "severity": "P2",
+        "result": "falsified",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "The council kit verified first-parent ancestry from the peeled v0.20.0 tag through pull requests 200, 201 and 203 and the four release commits. Pull-request CI run 47478138399 has head 1919cbfc with all nine required jobs passed, and its merge tree equals the head tree."
+      },
+      "gpt-astra-R8": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/209",
+        "rationale": "Duplicate root cause of claude-mythos-R3; this ledger dispositions every item."
+      },
+      "gpt-astra-R9": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/208",
+        "rationale": "The acceptance kit moves the owner's lineage aside before each native public install and restores it afterwards, so the route observes first-lineage preparation, as in v0.20.0. An honest run with a predecessor present does not arise in v0.21.0."
+      },
+      "gpt-astra-R10": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "Pre-existing guide wording for the carried native packages; changing the guide after review would leave the accepted guide unreviewed. The acceptance kit stages separately and does not depend on it."
+      },
+      "gpt-astra-R11": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "Pre-existing guide text inherited from v0.20.0 for the carried native packages; the controller restores the release it actually recorded, so the defect is in the prose only."
+      },
+      "gpt-astra-R12": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "Same final-notes advice as daybreak-blue-R2; guide change tracked in https://github.com/alphastorm/omp-ninfer/issues/210",
+        "rationale": "Duplicate root cause of daybreak-blue-R2."
+      },
+      "gpt-astra-U2": {
+        "severity": "P2",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Deriving the download claim from receipts tracked in https://github.com/alphastorm/omp-ninfer/issues/208",
+        "rationale": "Each client platform receipt carries its own new-client clean-install check, produced by running the guide's download block in a fresh home, and the collector's anonymous-download line summarizes those receipts. The residual is that the collector states the summary instead of deriving it."
+      },
+      "claude-mythos-R4": {
+        "severity": "P3",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "Same final-notes advice as daybreak-blue-R2.",
+        "rationale": "Duplicate root cause of daybreak-blue-R2."
+      },
+      "claude-mythos-R5": {
+        "severity": "P3",
+        "result": "confirmed",
+        "disposition": "accept",
+        "change": "none",
+        "rationale": "By design the rehearsal runs only from the predecessor-ready state. At the candidate head the candidate step itself ran the full suite of 1,513 tests plus the installable and pin checks. Clearer output is tracked in https://github.com/alphastorm/omp-ninfer/issues/207"
+      },
+      "claude-mythos-R6": {
+        "severity": "P3",
+        "result": "confirmed",
+        "disposition": "defer",
+        "change": "None in v0.21.0. Tracked in https://github.com/alphastorm/omp-ninfer/issues/207",
+        "rationale": "Duplicate root cause of gpt-astra-R1; the merge tree equals the head tree for pull request 204, and the lead repeats the check at the remediation candidate."
+      },
+      "claude-mythos-U3": {
+        "severity": "P3",
+        "result": "falsified",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "In 19.4.4 the interactive update check defaults on but automatic installation defaults off, and headless print and RPC sessions never check. The harness writes the check off, and the route configuration and the fail-closed example pin both settings off."
+      },
+      "claude-mythos-U4": {
+        "severity": "P3",
+        "result": "confirmed",
+        "disposition": "mitigate",
+        "change": "Same remediation as gemini-carbon-U1.",
+        "rationale": "Duplicate root cause of gemini-carbon-U1."
+      },
+      "claude-mythos-U5": {
+        "severity": "P3",
+        "result": "falsified",
+        "disposition": "reject",
+        "change": "none",
+        "rationale": "The published v0.20.0 vision scope holds only a status, an integer record count and a digest per route, and the composer copies the collector's bounded projection rather than raw records."
+      },
+      "gemini-carbon-R3": {
+        "severity": "P3",
+        "result": "confirmed",
+        "disposition": "accept",
+        "change": "none",
+        "rationale": "Finalize rewrites the as-of date from the actual acceptance completion date. The anchor id is a stable inbound link target kept on purpose."
+      }
+    },
+    "closure": "The release review found no remaining P0 or P1 defect after verification. The stock client daemon cleanup found during disposition was fixed before acceptance, and the remaining findings are tracked as follow-ups.",
+    "stage_commit": "c35c05eda9669ae773e7c37b7ae7f747b28db0c2"
+  }
+}

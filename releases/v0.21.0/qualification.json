@@ -115,27 +115,100 @@
       "sha256": "1bb42e80a3124b511a6782fb36e352cf5d2510bbff459bc42a4bbf8ef1fe4e0e"
     },
     "external_installation_acceptance": {
-      "status": "pending",
-      "note": "rerun against the published v0.7.0-qwen38-5090-beta.9 component (image dc89893b) before the cut; the receipt lands at releases/v0.21.0/acceptance/composed-external-installation.json"
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/acceptance/composed-external-installation.json",
+      "sha256": "c5aeca41d640278d4a649bf33940414b54fe5bce0f23e48bdca561e1b4d32c07",
+      "public_url": null,
+      "as_of": "2026-12-05",
+      "release": "v0.21.0",
+      "component_release_tag": "v19.4.4",
+      "tools": true,
+      "vision": true,
+      "stateful_resume": true,
+      "fail_closed": true,
+      "runtime_incumbent_restored": true,
+      "windows_asset_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+      "windows_binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+      "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
+      "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
+      "platform_receipts": [
+        {
+          "profile": "darwin-remote-ssh",
+          "sha256": "f9f65d6623562a30107256baaf3b42c5f925ffac19450a99e0e6af7b47f7100c"
+        },
+        {
+          "profile": "windows-docker-local",
+          "sha256": "3c33b99292b0e9654bee670990d8ca68a147701caba9d0c24f44fc3bd1a4279f"
+        },
+        {
+          "profile": "linux-docker-local",
+          "sha256": "dc958a99a11386a1f238815b1d560e9fbc688dac17deb3c4d678399848e94315"
+        }
+      ],
+      "note": "Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried unchanged from v0.20.0; RTX 3090 native Windows `v0.8.0-qwen38-3090-beta.5` carried unchanged from v0.20.0; RTX 4090 native Windows `v0.8.0-qwen38-4090-beta.5` carried unchanged from v0.20.0. They were built from 1 distinct NInfer source commits. Fresh five-route execution and candidate-profile native probes passed, with independent restoration and final audits. Exact stock client and current runtime/configuration/model identities were observed. Council binding, final immutable pins, strict ready verification and publication remain separate gates."
     },
     "review": {
-      "status": "pending"
+      "status": "closed-by-disposition",
+      "scope": "Product full council CR-20261205T051912Z-1919cbfc-product closed (closed-by-disposition) with route candidate c35c05eda9669ae773e7c37b7ae7f747b28db0c2. Deferred product residuals are tracked in https://github.com/alphastorm/omp-ninfer/issues/207, https://github.com/alphastorm/omp-ninfer/issues/208, https://github.com/alphastorm/omp-ninfer/issues/209 and https://github.com/alphastorm/omp-ninfer/issues/210. The combined content-safe ledger is releases/v0.21.0/review/runtime-ledger.json. Review approval authorizes neither product publication nor production promotion."
+    },
+    "documented_route_acceptance": {
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/acceptance/documented-routes.json",
+      "sha256": "80a294a29a02d552603336257309d7bff3aa4de890a614c39ecd4e96dfc9a74d"
     }
   },
-  "as_of": "2026-11-17",
+  "as_of": "2026-12-05",
   "status": "runtime-release-eligible",
   "publication_authorized": false,
-  "external_installation_qualified": false,
+  "external_installation_qualified": true,
   "scope": "Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried unchanged from v0.20.0; RTX 3090 native Windows `v0.8.0-qwen38-3090-beta.5` carried unchanged from v0.20.0; RTX 4090 native Windows `v0.8.0-qwen38-4090-beta.5` carried unchanged from v0.20.0. They were built from 1 distinct NInfer source commits. No product-route or client-platform execution is inferred.",
   "interpretation": "Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried unchanged from v0.20.0; RTX 3090 native Windows `v0.8.0-qwen38-3090-beta.5` carried unchanged from v0.20.0; RTX 4090 native Windows `v0.8.0-qwen38-4090-beta.5` carried unchanged from v0.20.0. They were built from 1 distinct NInfer source commits. Raw parity observations are retained; a class-bound waiver never rewrites a failure into a pass.",
   "documented_route_acceptance": {
-    "status": "pending"
+    "status": "passed",
+    "scope": "Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried unchanged from v0.20.0; RTX 3090 native Windows `v0.8.0-qwen38-3090-beta.5` carried unchanged from v0.20.0; RTX 4090 native Windows `v0.8.0-qwen38-4090-beta.5` carried unchanged from v0.20.0. They were built from 1 distinct NInfer source commits. Fresh candidate-bound documented routes, stock clients, native public installs and candidate-profile probes. Linux is WSL2-scoped; macOS remains preview.",
+    "candidate_commit": "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+    "evidence_commit_changes_candidate": false,
+    "evidence_path": "releases/v0.21.0/acceptance/documented-routes.json",
+    "evidence_sha256": "80a294a29a02d552603336257309d7bff3aa4de890a614c39ecd4e96dfc9a74d",
+    "documented_route_steps": {
+      "rtx5090-container-host": "2/2",
+      "rtx5090-macos-client": "10/10",
+      "rtx5090-windows-client": "5/5",
+      "rtx4090-native": "7/7",
+      "rtx3090-native": "7/7"
+    },
+    "platform_receipts": [
+      "releases/v0.21.0/acceptance/darwin-arm64-19.4.4.json",
+      "releases/v0.21.0/acceptance/windows-x64-19.4.4.json",
+      "releases/v0.21.0/acceptance/linux-x64-19.4.4.json"
+    ],
+    "fresh_product_acceptance": true,
+    "restoration": {
+      "path": "docs/measurements/v0210-acceptance-restoration.json",
+      "status": "passed",
+      "driver_hold_s": 437.007,
+      "production_upgrade_activated": false,
+      "documented_directory_presence_restored": true,
+      "native_documented_stage_restored": true,
+      "native_driver_window_s": {
+        "rtx4090": 538.7454099655151,
+        "rtx3090": 1469.6996858119965
+      }
+    },
+    "composition_run": true
   },
-  "observed_gates": {},
-  "remaining_release_gates": [
-    "Prepare the five-route guide and run fresh candidate-bound external-install acceptance, three stock-client platforms, native campaigns/public installs and independent restoration.",
-    "Bind the current product council/combined review ledger; reconcile the receipt audit and immutable evidence pins before publication admission."
-  ],
+  "observed_gates": {
+    "g4_review": {
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/review/runtime-ledger.json",
+      "sha256": "c34f000adaccef7c6555d120637f461b9285ff51676e9ef760874d772177b445",
+      "ledger_status": "closed-by-disposition",
+      "approval_granted": true,
+      "publication_authorized": false,
+      "public_route_acceptance_granted": false
+    }
+  },
+  "remaining_release_gates": [],
   "eligibility_scope": "Current component lanes only; external-install acceptance, native public installs/campaigns, product review, audit reconciliation and immutable pins remain binding.",
   "receipt_audit": {
     "repository_path": "releases/v0.21.0/qualification/receipt-audit.json",

@@ -1,0 +1,215 @@
+{
+  "artifact_type": "omp_ninfer_composed_external_installation",
+  "schema_version": 1,
+  "release": "v0.21.0",
+  "as_of": "2026-12-05",
+  "status": "passed",
+  "component_provenance": {
+    "components": [
+      {
+        "id": "rtx5090-container",
+        "release_tag": "v0.7.0-qwen38-5090-beta.9",
+        "source_commit": "ca4c39179921e85defa9141db5fff7c2b05d7136",
+        "disposition": "carried",
+        "carried_from": "v0.20.0"
+      },
+      {
+        "id": "rtx3090-windows-native",
+        "release_tag": "v0.8.0-qwen38-3090-beta.5",
+        "source_commit": "ca4c39179921e85defa9141db5fff7c2b05d7136",
+        "disposition": "carried",
+        "carried_from": "v0.20.0"
+      },
+      {
+        "id": "rtx4090-windows-native",
+        "release_tag": "v0.8.0-qwen38-4090-beta.5",
+        "source_commit": "ca4c39179921e85defa9141db5fff7c2b05d7136",
+        "disposition": "carried",
+        "carried_from": "v0.20.0"
+      }
+    ],
+    "distinct_source_commits": 1,
+    "statement": "Runtime components: RTX 5090 container `v0.7.0-qwen38-5090-beta.9` carried unchanged from v0.20.0; RTX 3090 native Windows `v0.8.0-qwen38-3090-beta.5` carried unchanged from v0.20.0; RTX 4090 native Windows `v0.8.0-qwen38-4090-beta.5` carried unchanged from v0.20.0. They were built from 1 distinct NInfer source commits."
+  },
+  "operator_class": "owner-operated tester-equivalent",
+  "mode": "Fresh candidate-bound route acceptance; native lanes and the same incumbent production container restored.",
+  "client": {
+    "distribution_kind": "upstream-release",
+    "component_release_tag": "v19.4.4",
+    "upstream_repository": "https://github.com/can1357/oh-my-pi",
+    "upstream_commit": "a9fcb2a51bc7fc9f35796d872ade47c9298e114e",
+    "upstream_tree": "f83adc2b5f70f65be432be8fffb2fdc18a0bf31c",
+    "note": "Every stock OMP client was freshly downloaded and accepted against the candidate-bound selected runtime identities."
+  },
+  "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
+  "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
+  "windows_asset_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+  "windows_binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+  "platform_receipts": [
+    {
+      "profile": "darwin-remote-ssh",
+      "sha256": "f9f65d6623562a30107256baaf3b42c5f925ffac19450a99e0e6af7b47f7100c"
+    },
+    {
+      "profile": "windows-docker-local",
+      "sha256": "3c33b99292b0e9654bee670990d8ca68a147701caba9d0c24f44fc3bd1a4279f"
+    },
+    {
+      "profile": "linux-docker-local",
+      "sha256": "dc958a99a11386a1f238815b1d560e9fbc688dac17deb3c4d678399848e94315"
+    }
+  ],
+  "steps": {
+    "public_client_downloads": {
+      "status": "passed",
+      "anonymous": true,
+      "assets": 3,
+      "downloads": [
+        {
+          "profile": "darwin-remote-ssh",
+          "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64",
+          "sha256": "6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b"
+        },
+        {
+          "profile": "windows-docker-local",
+          "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe",
+          "sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78"
+        },
+        {
+          "profile": "linux-docker-local",
+          "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64",
+          "sha256": "4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6"
+        }
+      ]
+    },
+    "rtx5090-container-host": {
+      "status": "passed",
+      "blocks": 2
+    },
+    "rtx5090-macos-client": {
+      "status": "passed",
+      "blocks": 10
+    },
+    "rtx5090-windows-client": {
+      "status": "passed",
+      "blocks": 5
+    },
+    "rtx4090-native": {
+      "status": "passed",
+      "candidate_commit": "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+      "release": "v0.21.0",
+      "client": {
+        "version": "omp/19.4.4",
+        "binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78"
+      },
+      "installed": {
+        "source_commit": "ca4c39179921e85defa9141db5fff7c2b05d7136",
+        "package_sha256": "89f14b7b7b3b340c9afb7c37f97722b23f3dbbc122b809789c1685ff12fb111c",
+        "binary_sha256": "61e24366b103a89ae0d8ce2ad30a012fe6fab7cf70de1afdf8d1abd12acf4863",
+        "config_sha256": "0851d97937e45ccbe3233cc2e71f480f7797ed106c39e46bba3a5614dda12d2b"
+      },
+      "blocks": 7
+    },
+    "rtx3090-native": {
+      "status": "passed",
+      "candidate_commit": "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+      "release": "v0.21.0",
+      "client": {
+        "version": "omp/19.4.4",
+        "binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78"
+      },
+      "installed": {
+        "source_commit": "ca4c39179921e85defa9141db5fff7c2b05d7136",
+        "package_sha256": "873bbba30f9d63f3d43e4e93222b846ee7a451d23eefadcee2838612de8753b9",
+        "binary_sha256": "2734d0e2583d67bafca35cbf498feafda9fd47dbef58c758a27da1dc5d59e158",
+        "config_sha256": "af98423ff7f3eca5c2621ab08a1e2b39f311a0af9eb7d91c1786882012037c46"
+      },
+      "blocks": 7
+    },
+    "linux_live_client": {
+      "status": "passed",
+      "omp_version": "omp/19.4.4",
+      "binary_sha256": "4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6",
+      "profile": "linux-docker-local",
+      "fail_closed": {
+        "exit_code": 1,
+        "no_model_response": true,
+        "only_selected_local_provider_observed": true,
+        "errors": [
+          {
+            "kind": "client-error",
+            "sha256": "8be2d4a909302a94aa8ddcd698df1629c37649a94a0e8d94294700852f0c1347"
+          }
+        ]
+      },
+      "capture_sha256": "21f79446cb7254bf2aa0241c7424590c32917e3ef948e2cc405d353a2a305118"
+    }
+  },
+  "tools": true,
+  "vision": true,
+  "vision_scope": {
+    "darwin-remote-ssh": {
+      "status": "passed",
+      "input_image_records": 3,
+      "input_sha256": "8dc618562e82300e3b68ab9236ab520455a6b5b09f81c6403e9afbf4aad9f592"
+    },
+    "windows-docker-local": {
+      "status": "passed",
+      "input_image_records": 3,
+      "input_sha256": "8dc618562e82300e3b68ab9236ab520455a6b5b09f81c6403e9afbf4aad9f592"
+    },
+    "linux-docker-local": "Not exercised; no Linux vision claim.",
+    "rtx4090-native": "No native vision claim.",
+    "rtx3090-native": "No native vision claim."
+  },
+  "stateful_resume": true,
+  "fail_closed": true,
+  "runtime_incumbent_restored": true,
+  "runtime_qualification": {
+    "rtx5090-container": {
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/qualification/rtx5090.json",
+      "scope": "Selected component qualification; fresh acceptance additionally binds runtime identity."
+    },
+    "rtx3090-windows-native": {
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/qualification/rtx3090.json",
+      "scope": "Selected component qualification; fresh route/public-install/probe acceptance and restored canonical instance."
+    },
+    "rtx4090-windows-native": {
+      "status": "passed",
+      "repository_path": "releases/v0.21.0/qualification/rtx4090.json",
+      "scope": "Selected component qualification; fresh route/public-install/probe acceptance and restored canonical instance."
+    }
+  },
+  "evidence": {
+    "documented_routes": {
+      "repository_path": "releases/v0.21.0/acceptance/documented-routes.json",
+      "sha256": "80a294a29a02d552603336257309d7bff3aa4de890a614c39ecd4e96dfc9a74d"
+    },
+    "rtx4090_public_install": {
+      "repository_path": "releases/v0.21.0/acceptance/rtx4090-public-install.json",
+      "sha256": "ff512b3b5a39b428888d6ddbbf9507effafeb597caee651865a0adb9dc0b4ff3"
+    },
+    "rtx3090_public_install": {
+      "repository_path": "releases/v0.21.0/acceptance/rtx3090-public-install.json",
+      "sha256": "f95aeba4983562217663b8bc5040cb661e924f17dc01b85569a1db63ef5cc759"
+    },
+    "restoration": {
+      "repository_path": "docs/measurements/v0210-acceptance-restoration.json",
+      "sha256": "6bbfb5146f41edbb0359b61e3586ae9536d827925df873c01599bb0d525f0189"
+    },
+    "published_client_components": {
+      "repository_path": "releases/v0.21.0/qualification/client-components.json",
+      "sha256": "92375331624391a9dcc96cd9c21ffd3f4507f872723b1213b911d91816cc2802"
+    }
+  },
+  "limitations": [
+    "Owner-operated tester-equivalent, not independent external-user outcomes.",
+    "macOS arm64 manual SSH preview; Linux x64 evidence is WSL2-scoped.",
+    "Native first-release route acceptance does not claim running-lane upgrade/rollback; component qualification is separate.",
+    "Image input covers macOS and Windows against RTX 5090 only; no native or Linux vision claim.",
+    "Independent post-window observation verifies the same incumbent container and its restart policy; infrastructure controls remain private."
+  ],
+  "raw_prompts_outputs_or_secrets_included": false
+}

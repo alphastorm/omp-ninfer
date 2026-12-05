@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "omp-ninfer-platform-acceptance-receipt",
+  "receipt_id": "darwin-remote-ssh-a9fcb2a5-6a1e00c7cf-v0.21.0",
+  "product_release": "v0.21.0",
+  "candidate_commit": "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+  "profile": "darwin-remote-ssh",
+  "status": "passed",
+  "as_of": "2026-12-05",
+  "source": {
+    "repository": "https://github.com/can1357/oh-my-pi",
+    "tag": "v19.4.4",
+    "commit": "a9fcb2a51bc7fc9f35796d872ade47c9298e114e",
+    "tree": "f83adc2b5f70f65be432be8fffb2fdc18a0bf31c"
+  },
+  "client": {
+    "distribution_kind": "upstream-release",
+    "upstream_repository": "https://github.com/can1357/oh-my-pi",
+    "upstream_tag": "v19.4.4",
+    "upstream_commit": "a9fcb2a51bc7fc9f35796d872ade47c9298e114e",
+    "os": "macOS 27",
+    "architecture": "arm64",
+    "published": true,
+    "asset_name": "omp-darwin-arm64",
+    "asset_bytes": 292505904,
+    "asset_sha256": "6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b",
+    "binary_sha256": "6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b",
+    "release_id": 469595507,
+    "asset_id": 833562269,
+    "asset_url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64"
+  },
+  "live_acceptance": {
+    "tool_result_marker": true,
+    "exact_visible_final_answer": true,
+    "agent_end": true,
+    "continuation_exact_nonce": true,
+    "runtime_identity_bound": true,
+    "typed_read_tool_calls": 1,
+    "linked_tool_results": 1,
+    "omp_version": "omp/19.4.4",
+    "event_counts": {
+      "session": 1,
+      "agent_start": 1,
+      "turn_start": 2,
+      "message_start": 4,
+      "message_end": 4,
+      "message_update": 32,
+      "tool_execution_start": 1,
+      "tool_execution_end": 1,
+      "turn_end": 2,
+      "agent_end": 1
+    },
+    "raw_transcript_included": false,
+    "runtime_image_digest": "sha256:dc89893b90db89fe44b9605c4adca76ec5eb2a9dd314c68f284fa2fcbbe47ca6",
+    "runtime_server_binary_sha256": "06c73e9800b1911e89f0cbf825324f767dcdc4abfd4a497f51fc031b5e3d69b8",
+    "runtime_configuration_sha256": "751d22dc405595c17ef129b9b57d3582908567e47e6aa39507c02b9b9da82a47",
+    "model_sha256": "81f924d440c27261d820c19a9f8d45794c5aee410f8a68bd358133fa8c0375da",
+    "fail_closed": {
+      "exit_code": 1,
+      "no_model_response": true,
+      "only_selected_local_provider_observed": true,
+      "errors": [
+        {
+          "kind": "client-error",
+          "sha256": "8be2d4a909302a94aa8ddcd698df1629c37649a94a0e8d94294700852f0c1347"
+        }
+      ]
+    },
+    "documented_server_restart_nonce_returned": true,
+    "capture_sha256": "ca25187c764ccfde6e3354f3c354482dc413d751fd75fa26830be955e52704a8"
+  },
+  "checks": {
+    "new_client_asset_and_binary_identity": "passed",
+    "new_client_clean_install": "passed",
+    "new_client_version": "passed",
+    "live_authenticated_tool_and_continuation": "passed",
+    "fail_closed_route_configuration": "passed"
+  },
+  "safety": {
+    "cloud_fallback_observed": false,
+    "production_omp_activation_performed": false,
+    "runtime_incumbent_restored": true,
+    "private_fleet_projection_included": false
+  },
+  "limitations": [
+    "Owner-operated tester-equivalent acceptance; no new runtime performance guarantee.",
+    "macOS manual SSH preview."
+  ]
+}

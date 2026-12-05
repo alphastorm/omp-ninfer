@@ -1,0 +1,119 @@
+{
+    "artifact_type":  "omp_ninfer_documented_route_run",
+    "schema_version":  1,
+    "lane":  "rtx4090-native",
+    "document":  "docs/QUICKSTART.md",
+    "document_sha256":  "532fd94306ed36a40758da5492325504444e698ea2155a73663124c1678da4be",
+    "started_utc":  "2026-12-05T08:51:28.7295437Z",
+    "host_os":  "Microsoft Windows 11 Pro",
+    "powershell":  "5.1.26100.10068",
+    "elevated":  true,
+    "clone_commit":  "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+    "steps":  [
+                  {
+                      "position":  1,
+                      "slug":  "client-install",
+                      "heading":  "Install the exact native Windows client",
+                      "index":  0,
+                      "block_sha256":  "5e4faeaf9435a66d83f2c7254917f241854ef8c7ee3d61d30a22a74f45f3d52c",
+                      "executed_sha256":  "5e4faeaf9435a66d83f2c7254917f241854ef8c7ee3d61d30a22a74f45f3d52c",
+                      "started_utc":  "2026-12-05T08:51:28.9015441Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  9.902,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  2,
+                      "slug":  "clone-and-verify",
+                      "heading":  "Native Windows RTX 4090 release lane",
+                      "index":  0,
+                      "block_sha256":  "424d183b3b736cbcb3c81e79c7cf415cc1756c9789009a7cd983817e75d8dd7d",
+                      "executed_sha256":  "424d183b3b736cbcb3c81e79c7cf415cc1756c9789009a7cd983817e75d8dd7d",
+                      "started_utc":  "2026-12-05T08:51:38.8339312Z",
+                      "status":  "substituted",
+                      "elapsed_seconds":  38.471,
+                      "error":  null,
+                      "substitution":  "cloned commit c35c05eda9669ae773e7c37b7ae7f747b28db0c2 in place of the tag this run\u0027s acceptance creates; verified as installable, not ready"
+                  },
+                  {
+                      "position":  3,
+                      "slug":  "variant",
+                      "heading":  "Native Windows RTX 4090 release lane",
+                      "index":  1,
+                      "block_sha256":  "59aedbb7de8c043d2b7165296d8081ac734814d58551efadf711f346d916ca5c",
+                      "executed_sha256":  "59aedbb7de8c043d2b7165296d8081ac734814d58551efadf711f346d916ca5c",
+                      "started_utc":  "2026-12-05T08:52:17.3071931Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  0.008,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  4,
+                      "slug":  "stage-and-install",
+                      "heading":  "Native Windows RTX 4090 release lane",
+                      "index":  2,
+                      "block_sha256":  "15960f89ca273bab17f74fc60f06695ab8010b96e5408782c3eae0d61ec0923e",
+                      "executed_sha256":  "15960f89ca273bab17f74fc60f06695ab8010b96e5408782c3eae0d61ec0923e",
+                      "started_utc":  "2026-12-05T08:52:17.3271919Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  176.371,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  5,
+                      "slug":  "operate",
+                      "heading":  "Operate the native lane",
+                      "index":  0,
+                      "block_sha256":  "4ea38c9b7614db973c4e89b38ed8347f33d2e714c7c69348e1a7c59113b8e9fa",
+                      "executed_sha256":  "4ea38c9b7614db973c4e89b38ed8347f33d2e714c7c69348e1a7c59113b8e9fa",
+                      "started_utc":  "2026-12-05T08:55:13.7004849Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  43.106,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  6,
+                      "slug":  "provider",
+                      "heading":  "Point OMP at the native lane",
+                      "index":  0,
+                      "block_sha256":  "c756befd69d1e5d02556306a9995b6923340709146b21afd22e33a98b8a6aa82",
+                      "executed_sha256":  "c756befd69d1e5d02556306a9995b6923340709146b21afd22e33a98b8a6aa82",
+                      "started_utc":  "2026-12-05T08:55:56.8108997Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  0.012,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  7,
+                      "slug":  "acceptance",
+                      "heading":  "Native lane acceptance",
+                      "index":  0,
+                      "block_sha256":  "97ad0206b73f22c205d7f7ebc399863d397919f011729b660e4d06cd149a79cb",
+                      "executed_sha256":  "97ad0206b73f22c205d7f7ebc399863d397919f011729b660e4d06cd149a79cb",
+                      "started_utc":  "2026-12-05T08:55:56.8259018Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  85.471,
+                      "error":  null,
+                      "substitution":  null
+                  }
+              ],
+    "status":  "passed",
+    "completed_utc":  "2026-12-05T08:57:22.3483825Z",
+    "candidate_commit":  "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+    "installed":  {
+                      "config_sha256":  "0851d97937e45ccbe3233cc2e71f480f7797ed106c39e46bba3a5614dda12d2b",
+                      "source_commit":  "ca4c39179921e85defa9141db5fff7c2b05d7136",
+                      "package_sha256":  "89f14b7b7b3b340c9afb7c37f97722b23f3dbbc122b809789c1685ff12fb111c",
+                      "binary_sha256":  "61e24366b103a89ae0d8ce2ad30a012fe6fab7cf70de1afdf8d1abd12acf4863"
+                  },
+    "release":  "v0.21.0",
+    "client":  {
+                   "version":  "omp/19.4.4",
+                   "binary_sha256":  "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78"
+               }
+}
