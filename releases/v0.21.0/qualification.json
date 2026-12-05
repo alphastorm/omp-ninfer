@@ -117,7 +117,7 @@
     "external_installation_acceptance": {
       "status": "passed",
       "repository_path": "releases/v0.21.0/acceptance/composed-external-installation.json",
-      "sha256": "c5aeca41d640278d4a649bf33940414b54fe5bce0f23e48bdca561e1b4d32c07",
+      "sha256": "a6d5e40da776107115c9c1c97a50fdd0fd443d3501a688c46654cfaed014782c",
       "public_url": null,
       "as_of": "2026-12-05",
       "release": "v0.21.0",
@@ -130,7 +130,7 @@
       "windows_asset_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
       "windows_binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
       "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
-      "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
+      "compatibility_sha256": "50e672a7a30b9fae71bb64c8af76bcb559df2344a65816c86a66af2bf7c664fb",
       "platform_receipts": [
         {
           "profile": "darwin-remote-ssh",

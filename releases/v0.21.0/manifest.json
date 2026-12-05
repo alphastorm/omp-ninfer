@@ -15,7 +15,7 @@
     "omp": {
       "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
       "compatibility_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/compatibility.json",
-      "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
+      "compatibility_sha256": "50e672a7a30b9fae71bb64c8af76bcb559df2344a65816c86a66af2bf7c664fb",
       "distribution_kind": "upstream-release",
       "upstream_repository": "https://github.com/can1357/oh-my-pi",
       "upstream_tag": "v19.4.4",
@@ -219,7 +219,7 @@
   },
   "qualification": {
     "summary": "qualification.json",
-    "summary_sha256": "f9bc002931517b02ca88180788b0e6d5cefe78dc67ded3fd61561ab6517a72b1",
+    "summary_sha256": "bbea872bf5727745e2dad417004a266b8a4232c2bd9267a2bf9e2b984d3b4170",
     "public_url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c68e856cc9ba935efdbfbe436727ffe338ac17c3/releases/v0.21.0/qualification.json",
     "runtime_release_eligible": true,
     "external_installation_passed": true

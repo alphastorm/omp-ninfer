@@ -42,7 +42,7 @@
     "note": "Every stock OMP client was freshly downloaded and accepted against the candidate-bound selected runtime identities."
   },
   "compatibility_authority": "omp-ninfer-v0.7.3-qualified-1",
-  "compatibility_sha256": "f78adc0240c10cceb18c6f744c60d88786a38f145da2614a3a22958a9b0c0afb",
+  "compatibility_sha256": "50e672a7a30b9fae71bb64c8af76bcb559df2344a65816c86a66af2bf7c664fb",
   "windows_asset_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
   "windows_binary_sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
   "platform_receipts": [

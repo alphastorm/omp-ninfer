@@ -43,7 +43,7 @@
       ],
       "blockers": [],
       "acceptance_receipt": {
-        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/darwin-arm64-19.4.4.json",
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/6c8b5475f75331291922bf0e1a0129b86d35c091/releases/v0.21.0/acceptance/darwin-arm64-19.4.4.json",
         "sha256": "f9f65d6623562a30107256baaf3b42c5f925ffac19450a99e0e6af7b47f7100c"
       },
       "client_distribution": {
@@ -142,7 +142,7 @@
       ],
       "blockers": [],
       "acceptance_receipt": {
-        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/windows-x64-19.4.4.json",
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/6c8b5475f75331291922bf0e1a0129b86d35c091/releases/v0.21.0/acceptance/windows-x64-19.4.4.json",
         "sha256": "3c33b99292b0e9654bee670990d8ca68a147701caba9d0c24f44fc3bd1a4279f"
       },
       "client_distribution": {
@@ -242,7 +242,7 @@
       ],
       "blockers": [],
       "acceptance_receipt": {
-        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/c35c05eda9669ae773e7c37b7ae7f747b28db0c2/releases/v0.21.0/acceptance/linux-x64-19.4.4.json",
+        "url": "https://raw.githubusercontent.com/alphastorm/omp-ninfer/6c8b5475f75331291922bf0e1a0129b86d35c091/releases/v0.21.0/acceptance/linux-x64-19.4.4.json",
         "sha256": "dc958a99a11386a1f238815b1d560e9fbc688dac17deb3c4d678399848e94315"
       },
       "client_distribution": {
