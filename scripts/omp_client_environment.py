@@ -86,10 +86,12 @@ def _windows_blockers(home):
         return ""
     try:
         result = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+            "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
             "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
             "$_.CommandLine.IndexOf($env:PROOF_HOME, 'OrdinalIgnoreCase') -ge 0 } | "
             "ForEach-Object { '{0} (PID {1})' -f $_.Name,$_.ProcessId }"],
-            env=dict(os.environ, PROOF_HOME=str(home)), capture_output=True, text=True, timeout=3)
+            env=dict(os.environ, PROOF_HOME=str(home)), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            encoding="utf-8", errors="replace", timeout=3)
         return ", ".join(result.stdout.splitlines())
     except (OSError, subprocess.TimeoutExpired):
         return ""
