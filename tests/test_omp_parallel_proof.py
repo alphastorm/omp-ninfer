@@ -144,12 +144,10 @@ class SubagentResultTests(unittest.TestCase):
                 request("request_start", 2, 2), request("request_done", 2, 4)]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            shared = root / "shared" / ".omp"
-            shared.mkdir(parents=True)
             with patch.object(proof, "client", fake_client), \
                  patch.object(proof, "fetch_log", return_value=rows), \
                  patch.object(proof.time, "time", side_effect=[0, 5]):
-                return proof.run_scenario(args, root, shared, "subagents", self.codes)
+                return proof.run_scenario(args, root, "subagents", self.codes)
 
     def test_codes_after_escaped_newlines_in_structured_results_count(self):
         # EXP-090: scouts returned JSON text whose report ended "verbatim:\n\nALPHA-CODE=...".
@@ -336,11 +334,26 @@ class SessionRecallTests(unittest.TestCase):
 
         rows = [request("request_start", 1, 1), request("request_done", 1, 3),
                 request("request_start", 2, 2), request("request_done", 2, 4)]
-        with patch.object(proof, "client_args", side_effect=lambda _args, _root, _shared, label: label), \
+        with patch.object(proof, "client_args", side_effect=lambda _args, _home, label: label), \
              patch.object(proof, "client", fake_client), \
              patch.object(proof, "fetch_log", return_value=rows), \
              patch.object(proof.time, "time", side_effect=[0, 5]):
-            return proof.run_scenario(args, None, None, "sessions", self.codes)
+            return proof.run_scenario(args, None, "sessions", self.codes)
+
+    def test_rpc_sessions_share_a_daemon_endpoint_not_a_transcript_or_cwd(self):
+        args = SimpleNamespace(omp="omp", model="local/test", omp_version="omp/19.4.4",
+                               thinking="low", turn_timeout=1)
+        launches = []
+        def capture(command, *, cwd, env, **_):
+            launches.append((env["HOME"], env["USERPROFILE"], command[command.index("--session-dir") + 1], cwd))
+            raise OSError("stop before launching")
+        with tempfile.TemporaryDirectory() as temporary, patch.object(proof.subprocess, "Popen", capture):
+            home = Path(temporary)
+            proof.run_sessions(args, home, self.codes, {"turns": [], "checks": {}, "compliance": {}, "errors": []})
+        self.assertEqual(len(launches), 2)
+        self.assertEqual({row[:2] for row in launches}, {(str(home), str(home))})
+        self.assertNotEqual(launches[0][2], launches[1][2])
+        self.assertNotEqual(launches[0][3], launches[1][3])
 
     def test_gates_recall_and_isolation_not_formatting(self):
         for session, own, other in (("alpha", *self.codes), ("beta", *self.codes[::-1])):
