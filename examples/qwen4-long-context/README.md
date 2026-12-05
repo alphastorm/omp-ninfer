@@ -84,11 +84,11 @@ Run from the repo root, choose the appropriate template, and set the real model 
 
 ```sh
 umask 077
-mkdir -p runs/qwen4-context
+mkdir -p acceptance-output/qwen4-context
 python3 - <<'PY'
 import json, os, secrets
 from pathlib import Path
-directory = Path('runs/qwen4-context')
+directory = Path('acceptance-output/qwen4-context')
 key_file = directory / 'api.key'
 if not key_file.exists():
     with key_file.open('x', encoding='utf-8') as stream:
@@ -105,7 +105,7 @@ config = directory / 'private.toml'
 with os.fdopen(os.open(config, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as stream:
     stream.write(text + '\napi_key = ' + json.dumps(key) + '\n')
 PY
-ninfer-serve --config runs/qwen4-context/private.toml
+ninfer-serve --config acceptance-output/qwen4-context/private.toml
 ```
 
 The server binds only `127.0.0.1:19091`. Stop it before switching arms. With the
@@ -114,12 +114,12 @@ by the pinned runtime:
 
 ```sh
 # Two full 256K FP8 requests: measure before the larger C1 arms.
-ninfer-serve --config runs/qwen4-context/private.toml \
+ninfer-serve --config acceptance-output/qwen4-context/private.toml \
   --max-context 262144 --max-concurrency 2 --context-capacity 7GiB
 # One full 512K FP8 request: the file's defaults.
-ninfer-serve --config runs/qwen4-context/private.toml
+ninfer-serve --config acceptance-output/qwen4-context/private.toml
 # One full 1M NVFP4 request: mandatory serving-quality comparison against FP8.
-ninfer-serve --config runs/qwen4-context/private.toml \
+ninfer-serve --config acceptance-output/qwen4-context/private.toml \
   --max-context 1048576 --kv-dtype nvfp4 --context-capacity 7680MiB
 ```
 
@@ -148,10 +148,10 @@ two needles at separated depths and targets within 256 tokens of the window minu
 ```sh
 python3 scripts/make_qwen4_context_fixture.py \
   --base-url http://127.0.0.1:19091 \
-  --api-key-file runs/qwen4-context/api.key --model q4-ninfer \
+  --api-key-file acceptance-output/qwen4-context/api.key --model q4-ninfer \
   --max-context 524288 --seed 1 --needle-fraction .15 \
-  --output runs/qwen4-context/512k-seed1.json \
-  --probe-receipt runs/qwen4-context/512k-seed1-receipt.json
+  --output acceptance-output/qwen4-context/512k-seed1.json \
+  --probe-receipt acceptance-output/qwen4-context/512k-seed1-receipt.json
 ```
 
 Use `--max-context 262144` and `1048576` for the other arms; on PRO 6000 use its
@@ -175,7 +175,8 @@ For each candidate, run this bounded acceptance sequence:
    throughput, p50/p95, request/token counts, failures and retries. Compare actual
    prompt usage, not a shared nominal length. Separate short-request and long-prefill
    results. A faster quantized arm must retain retrieval, code/tool and task quality.
-   Upstream `ninfer-perplexity` forces FP8 KV in `prepare_options`; it cannot certify
+   Upstream `ninfer-perplexity` forces FP8 KV in
+   [`prepare_options`](https://github.com/Neroued/ninfer/blob/8c115d92dbb1b11701acc0073e265142281f4227/src/product/config/options.cpp); it cannot certify
    NVFP4 KV quality. Use real serving workloads and startup-confirmed dtype instead.
 3. Exercise the declared full-context concurrency with distinct simultaneous sessions:
    two at 256K on the 5090; one at 512K/1M; and C1/C2/C4 near 1M on PRO 6000. Run
@@ -193,8 +194,16 @@ For each candidate, run this bounded acceptance sequence:
 For product staging, select one exact
 `profiles/rtx5090/qwen4-{256k-fp8-c2,512k-fp8-c1,1m-nvfp4-c1}.json` via
 `stage_release.py --lane-template`, alongside the newly built runtime's full pins
-and evidence inputs documented in [RELEASES.md](../../docs/RELEASES.md). Staging
+and evidence inputs documented in [RELEASES.md](https://github.com/alphastorm/omp-ninfer/blob/main/docs/RELEASES.md). Staging
 projects the server window into both OMP routes. Promotion updates both container
 provider admission aliases; live client acceptance reads the candidate's bound
 context and concurrency. The PRO 6000 config remains a separate hardware experiment
 until a product route and its actual qualification exist.
+
+The product JSON templates intentionally retain PR 206's request-log schema 34
+contract. The standalone source pinned above emits schema 35. A product cut from
+that newer runtime also needs explicit schema-35 consumer classification and tests,
+updated runtime bindings, and fresh qualification. This overlay does not declare
+schema 35 compatible or relabel its logs as schema 34. Run the standalone capacity
+experiments now; clear that runtime-admission dependency before staging the newer
+engine as a product release.
