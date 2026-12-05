@@ -35,7 +35,8 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
-from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, lane_runtime, stamp_profile
+from release_profiles import (FAMILY_ARTIFACTS, LANE_TEMPLATE, QWEN4_MAX_CONTEXT,
+                              context_budget, lane_runtime, stamp_profile)
 from compose_native_qualification import (
     bidirectional_rollback,
     first_release_rollback,
@@ -2235,6 +2236,15 @@ def lane_template_errors(lane: dict) -> list[str]:
             "Qwen4 template must expose off, low, high and xhigh", errors)
     require(isinstance(lane.get("display_name"), str) and bool(lane["display_name"]),
             "RTX 5090 template requires a model display name", errors)
+    window = argument_value(args, "--max-context")
+    if isinstance(window, str) and window.isdecimal():
+        require(int(window) <= QWEN4_MAX_CONTEXT,
+                "Qwen4 context exceeds the pinned artifact's 1,048,576-token domain", errors)
+        if int(window) > 131072 or "context_policy" in lane:
+            try:
+                context_budget(lane)
+            except (ValueError, KeyError, TypeError) as error:
+                errors.append(str(error))
     return errors
 
 

@@ -1,0 +1,27 @@
+# Experimental matching client. Merge into an isolated OMP home with config below.
+# The server config reserves enough shared Device context for four full 1M requests;
+# real startup, quality, concurrent pressure and client tests still must pass.
+providers:
+  ninfer-qwen4-pro6000-experiment:
+    baseUrl: http://127.0.0.1:19091/v1
+    api: openai-responses
+    apiKey: NINFER_EXPERIMENT_API_KEY
+    authHeader: true
+    models:
+      - id: q4-ninfer-pro6000-experiment
+        name: Qwen4 35B A3B PRO 6000 1M FP8 C4 experiment
+        api: openai-responses
+        reasoning: true
+        thinking:
+          mode: effort
+          efforts: [minimal, low, high, xhigh]
+          effortMap: {minimal: none}
+        input: [text, image]
+        supportsTools: true
+        cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
+        contextWindow: 1048576
+        maxTokens: 32768
+        compat:
+          includeEncryptedReasoning: false
+          supportsReasoningSummary: false
+          statefulResponses: true

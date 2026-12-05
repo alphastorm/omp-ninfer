@@ -34,6 +34,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _probe_request_options import add_request_options_argument, request_options_binding  # noqa: E402
 from fleet_probe import Lane, now, required_counter, wait_ready  # noqa: E402
+from restore_probe import output_text  # noqa: E402
 
 REQUEST_GATES = ("prefill", "decode", "protocol")
 EXPECTED_LONG = "ORCHID=493817; COLOR=COBALT"
@@ -90,23 +91,48 @@ def sha256_file(path: Path) -> str:
 
 
 def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None, *,
-                      request_options: dict[str, Any] | None = None) -> dict[str, Any]:
-    messages = json.loads(fixture.read_text(encoding="utf-8"))
+                      request_options: dict[str, Any] | None = None,
+                      minimum_prompt_tokens: int = 0, maximum_context_tokens: int | None = None) -> dict[str, Any]:
+    fixture_data = json.loads(fixture.read_text(encoding="utf-8"))
+    counted = isinstance(fixture_data, dict) and fixture_data.get("artifact_type") == "omp_ninfer_counted_responses_fixture"
+    expected, expected_count = EXPECTED_LONG, None
+    if counted:
+        if maximum_context_tokens is not None and maximum_context_tokens != fixture_data["maximum_context_tokens"]:
+            raise ValueError("counted fixture ceiling must match the candidate context ceiling")
+        maximum_context_tokens = fixture_data["maximum_context_tokens"]
+        minimum_prompt_tokens = max(minimum_prompt_tokens, fixture_data["minimum_prompt_tokens"])
+        expected, expected_count = fixture_data["expected_output"], fixture_data["counted_prompt_tokens"]
+        if fixture_data["request"]["model"] != lane.model:
+            raise ValueError("counted fixture must use the candidate model")
+        payload = {**fixture_data["request"], "max_output_tokens": 128, "temperature": 0, "store": False}
+        path = "/v1/responses"
+    else:
+        payload = {"model": lane.model, "messages": fixture_data, "max_completion_tokens": 128,
+                   "temperature": 0, "reasoning_effort": "none"}
+        path = "/v1/chat/completions"
     started = now()
-    payload = {"model": lane.model, "messages": messages, "max_completion_tokens": 128,
-               "temperature": 0, "reasoning_effort": "none"}
     if request_options:
         payload.update(request_options)
-    document = lane._request("/v1/chat/completions", payload, timeout=1800.0)
+    document = lane._request(path, payload, timeout=1800.0)
     elapsed = now() - started
-    content = document["choices"][0]["message"]["content"].strip()
-    usage = document["usage"]
+    content = output_text(document).strip() if counted else document["choices"][0]["message"]["content"].strip()
+    usage = ({"prompt_tokens": document["usage"]["input_tokens"], "completion_tokens": document["usage"]["output_tokens"]}
+             if counted else document["usage"])
+    completion_budget = payload["max_output_tokens" if counted else "max_completion_tokens"]
+    count_matches = expected_count is None or usage["prompt_tokens"] == expected_count
+    size_passed = (usage["prompt_tokens"] >= minimum_prompt_tokens
+                   and (maximum_context_tokens is None
+                        or usage["prompt_tokens"] + completion_budget <= maximum_context_tokens))
     return {
-        "status": "passed" if content == EXPECTED_LONG else "failed",
+        "status": "passed" if content == expected and size_passed and count_matches else "failed",
         "fixture_sha256": sha256_file(fixture),
+        "minimum_prompt_tokens": minimum_prompt_tokens,
+        "maximum_context_tokens": maximum_context_tokens,
+        "context_size_passed": size_passed,
+        "counter_matches_generation": count_matches,
         "prompt_tokens": usage["prompt_tokens"],
         "completion_tokens": usage["completion_tokens"],
-        "exact_output": content == EXPECTED_LONG,
+        "exact_output": content == expected,
         "output": content,
         "wall_s": round(elapsed, 3),
         "tokens_per_second_wall": round(usage["prompt_tokens"] / elapsed, 1),
@@ -209,12 +235,19 @@ def main() -> int:
     parser.add_argument("--api-key-file", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--long-fixture", type=Path, required=True)
+    parser.add_argument("--minimum-prompt-tokens", type=int, default=0,
+                        help="fail the long-context gate if server usage reports fewer prompt tokens")
+    parser.add_argument("--maximum-context-tokens", type=int,
+                        help="candidate context ceiling, including reserved completion tokens")
     parser.add_argument("--restart-cmd")
     parser.add_argument("--log-cmd")
     parser.add_argument("--vram-cmd")
     parser.add_argument("--receipt", type=Path, required=True)
     add_request_options_argument(parser, gates=REQUEST_GATES)
     args = parser.parse_args()
+    if (args.minimum_prompt_tokens < 0 or (args.maximum_context_tokens is not None
+            and not 0 <= args.minimum_prompt_tokens <= args.maximum_context_tokens - 128)):
+        parser.error("prompt floor must fit the context ceiling with 128 completion tokens reserved")
     api_key = Path(args.api_key_file).expanduser().read_text(encoding="utf-8").strip()
     binding = request_options_binding(args.request_options_json, api_key)
     options = args.request_options_json or {}
@@ -241,7 +274,8 @@ def main() -> int:
         receipt["request_options"] = binding
     lanes = {gate: lane_for(gate) for gate in REQUEST_GATES}
     receipt["gates"]["prefill_curve"] = gate_long_context(
-        lanes["prefill"], args.long_fixture, args.vram_cmd, request_options=options.get("prefill"))
+        lanes["prefill"], args.long_fixture, args.vram_cmd, request_options=options.get("prefill"),
+        minimum_prompt_tokens=args.minimum_prompt_tokens, maximum_context_tokens=args.maximum_context_tokens)
     print("prefill_curve", json.dumps(receipt["gates"]["prefill_curve"]), flush=True)
     decode_request = hashlib.sha256(f"decode-{lanes['decode'].session}".encode()).hexdigest()
     receipt["gates"]["decode"] = gate_decode(lanes["decode"], decode_request, request_options=options.get("decode"))

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Add explicit Qwen4 RTX 5090 candidates for 256K FP8/C2, 512K FP8/C1 and
+  experimental 1M NVFP4/C1, plus a runnable 1M FP8/C4 RTX PRO 6000 experiment.
+  Long-context staging checks shared Device/Host budgets separately from the
+  per-request window. These are candidate settings, not hardware qualifications.
+- Project candidate context and admission limits into live RTX 5090 client
+  acceptance and promoted client configuration; add counted near-ceiling retrieval
+  fixtures and explicit size gates for long-context qualification.
 - Mark v0.21.0 as the published release across the README, facts, roadmap, release history,
   upstream watch, reference docs, site, and brand assets; front-door install links point to
   `v0.21.0` and `docs/QUICKSTART.md` on `main`.

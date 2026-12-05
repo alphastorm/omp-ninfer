@@ -177,6 +177,15 @@ class DocumentedModelTests(unittest.TestCase):
         seen = self.configured("--lane", "rtx3090-native", "--model-id", "owner-model")
         self.assertEqual(seen, {"models": ["owner-model"], "selector": "ninfer-acceptance/owner-model"})
 
+    def test_live_container_passes_the_selected_context_and_concurrency_to_omp(self):
+        for window, concurrency in ((262144, 2), (1048576, 1)):
+            with self.subTest(window=window), \
+                 patch.object(runner, "container_configuration", return_value={
+                     "max_context": window, "concurrency": concurrency, "public_model_id": "q4-ninfer"}), \
+                 patch.object(runner, "prepare_home", wraps=runner.prepare_home) as prepare:
+                self.configured("--lane", "rtx5090-windows-client")
+                self.assertEqual(prepare.call_args.kwargs, {"context_window": window, "concurrency": concurrency})
+
     def test_native_defaults_follow_a_candidates_renamed_provider_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             root = candidate_checkout(Path(directory))

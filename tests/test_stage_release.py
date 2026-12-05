@@ -56,7 +56,7 @@ class StageReleaseTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertTrue(any(message in error for error in lane_template_errors({**lane, field: value})))
 
-    def stage_qwen4(self):
+    def stage_qwen4(self, template="qwen4.json"):
         source, release = "v0.20.0", "v0.21.0"
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -69,7 +69,7 @@ class StageReleaseTests(unittest.TestCase):
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(ROOT / "profiles/rtx5090", root / "profiles/rtx5090", dirs_exist_ok=True)
         src = root / "releases" / source
-        lane_file = root / "profiles/rtx5090/qwen4.json"
+        lane_file = root / "profiles/rtx5090" / template
         lane = self.load(lane_file)
         profile_path = next((src / "profiles").glob("*.json"))
         profile = self.load(profile_path)
@@ -110,7 +110,7 @@ class StageReleaseTests(unittest.TestCase):
                               cwd=root, capture_output=True, text=True)
 
     def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
-        root, src, target, lane, config, lifecycle = self.stage_qwen4()
+        root, src, target, lane, config, lifecycle = self.stage_qwen4("qwen4-512k-fp8-c1.json")
         previous = self.load(src / "manifest.json")
         manifest = self.load(target / "manifest.json")
         self.assertEqual(manifest["components"]["native_model"], previous["components"]["model"])
@@ -133,6 +133,10 @@ class StageReleaseTests(unittest.TestCase):
             self.assertIn("- id: q4-ninfer\n", fragment)
             self.assertIn('effortMap: {"minimal": "none"}', fragment)
             self.assertNotIn("qwen3", fragment)
+            self.assertIn("contextWindow: 524288\n", fragment)
+        admission = (root / "examples/manual-tunnel/fail-closed.yml").read_text()
+        self.assertIn("    ninfer-beta: 1\n", admission)
+        self.assertIn("    ninfer-main: 1\n", admission)
 
     def test_carried_qwen4_template_survives_successor_candidate_audit(self):
         root, _, source, _, _, _ = self.stage_qwen4()

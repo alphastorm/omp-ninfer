@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_io import atomic_write, atomic_write_json
-from release_profiles import LANE_TEMPLATE, models_fragment, stamp_profile
+from release_profiles import LANE_TEMPLATE, client_admission_config, models_fragment, stamp_profile
 from verify_release import COMPONENT_TAG_RE, effective_native_model, product_version, runtime_contract_lanes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -204,6 +204,9 @@ def promote_root(release: str, manifest_path: Path) -> None:
             route = {"manual-ssh-tunnel": "manual-tunnel", "native-windows-docker-local": "windows-docker-local"}[
                 profile["installation_mode"]]
             atomic_write(ROOT / "examples" / route / "models.fragment.yml", models_fragment(profile, lane))
+    if lane is not None:
+        config = ROOT / "examples/manual-tunnel/fail-closed.yml"
+        atomic_write(config, client_admission_config(config.read_text(encoding="utf-8"), lane))
     for name, pattern, replacement in (
         ("start-ninfer.sh", r'^MANIFEST="\$ROOT/releases/[^/]+/manifest\.json"$',
          f'MANIFEST="$ROOT/releases/{release}/manifest.json"'),

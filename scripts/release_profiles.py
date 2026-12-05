@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 PROFILE_ARGUMENTS = (("--binary-sha256", ("components", "ninfer", "server_binary_sha256")),
                      ("--artifact-sha256", ("components", "model", "artifact_sha256")),
@@ -11,6 +12,73 @@ PROFILE_ARGUMENTS = (("--binary-sha256", ("components", "ninfer", "server_binary
 CLIENT_ARCHIVE_KEYS = ("component_release_tag", "asset_url", "asset_sha256", "binary_sha256")
 LANE_TEMPLATE = "rtx5090-profile.json"
 FAMILY_ARTIFACTS = {"qwen38": "qwen3_8_27b.ninfer", "qwen4": "qwen4_35b_a3b.ninfer"}
+
+# Qwen4-35B-A3B, 10 QSA layers. A page holds 64 tokens; these are stored history
+# bytes, not weights or the complete allocation. Source and arithmetic are in
+# examples/qwen4-long-context/README.md. Reserve additional State/allocator space.
+QWEN4_MAX_CONTEXT = 1048576
+QWEN4_KV_BYTES_PER_TOKEN = {"fp8": 10960, "k8v4": 8680, "nvfp4": 6400}
+QWEN4_STATE_RESERVE_BYTES = 128 * 1024**2
+QWEN4_POOL_RESERVE_BYTES = 1024**3
+
+
+def context_budget(lane: dict) -> dict:
+    """Conservative sizing check for an explicit long-context candidate, not GPU evidence."""
+    args = lane["arguments"]
+    def value(flag):
+        try:
+            result = args[args.index(flag) + 1]
+        except (ValueError, IndexError) as error:
+            raise ValueError(f"long-context candidate requires a value for {flag}") from error
+        if not isinstance(result, str) or result.startswith("--"):
+            raise ValueError(f"long-context candidate requires a value for {flag}")
+        return result
+    def size(flag):
+        match = re.fullmatch(r"([1-9][0-9]*)(B|KiB|MiB|GiB)", value(flag))
+        if not match:
+            raise ValueError(f"long-context candidate requires an explicit integer byte size for {flag}")
+        return int(match[1]) * {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3}[match[2]]
+    window, concurrency = int(value("--max-context")), int(value("--max-concurrency"))
+    policy = lane.get("context_policy")
+    if not isinstance(policy, dict) or set(policy) != {"full_context_requests", "retained_full_contexts"}:
+        raise ValueError("long-context candidate requires full-context and retained-session counts")
+    active, retained = policy["full_context_requests"], policy["retained_full_contexts"]
+    if type(active) is not int or type(retained) is not int or not 1 <= active <= concurrency or retained < active:
+        raise ValueError("invalid full-context or retained-session counts")
+    if not 1 <= window <= QWEN4_MAX_CONTEXT:
+        raise ValueError("Qwen4 context exceeds the pinned artifact's 1,048,576-token domain")
+    dtype = value("--kv-dtype")
+    if dtype not in QWEN4_KV_BYTES_PER_TOKEN or value("--linear-state-dtype") != "fp32":
+        raise ValueError("long-context sizing requires a supported KV geometry and FP32 linear state")
+    tokens = ((window + 63) // 64) * 64
+    kv = tokens * QWEN4_KV_BYTES_PER_TOKEN[dtype]
+    per_session = kv + QWEN4_STATE_RESERVE_BYTES
+    device, host = size("--context-capacity"), size("--host-cache-capacity")
+    device_required = active * per_session + QWEN4_POOL_RESERVE_BYTES
+    host_required = retained * per_session + QWEN4_POOL_RESERVE_BYTES
+    if device < device_required:
+        raise ValueError("shared Device context pool cannot hold the declared full-context requests and reserve")
+    if host < host_required:
+        raise ValueError("Host context pool cannot hold the declared retained full contexts and reserve")
+    # Keep the original candidate's 24 GiB non-cache container envelope, including
+    # Host PLE and its admission reserve. This is a budget, not a new measured peak.
+    if lane["container_memory_mib"] * 1024**2 < host + 24 * 1024**3:
+        raise ValueError("container memory must include Host context plus the 24 GiB non-cache envelope")
+    return {"maximum_context_tokens": window, "kv_bytes_per_session": kv,
+            "device_context_bytes": device, "device_required_bytes": device_required,
+            "host_context_bytes": host, "host_required_bytes": host_required,
+            "full_context_requests": active, "retained_full_contexts": retained}
+
+
+def client_admission_config(text: str, lane: dict) -> str:
+    """Keep the shared fail-closed config's two container aliases at the selected cap."""
+    concurrency = lane_runtime(lane)["maximum_concurrency"]
+    for provider in ("ninfer-beta", "ninfer-main"):
+        text, count = re.subn(rf"(?m)^(    {provider}: )[1-9][0-9]*$",
+                             lambda match: match[1] + str(concurrency), text)
+        if count != 1:
+            raise ValueError(f"fail-closed config must contain exactly one {provider} admission limit")
+    return text
 
 
 def lane_runtime(lane: dict) -> dict:
