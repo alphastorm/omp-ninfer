@@ -1,8 +1,8 @@
 # Quickstart
 
-> **Prepared guide: v0.20.0 · stock Oh My Pi 18.20.2 · 31 documented blocks passed**
+> **Versioned guide: v0.21.0 · stock Oh My Pi 19.4.4**
 >
-> Use the [immutable v0.19.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.19.0/docs/QUICKSTART.md) until v0.20.0 is published. This draft is not install or acceptance authority.
+> Install only from a tag that passes the ready gate. If staying on the previous release, use the [immutable v0.20.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/docs/QUICKSTART.md).
 
 OMP NInfer is the qualified local inference appliance and release layer connecting the
 [Oh My Pi](https://github.com/can1357/oh-my-pi) (OMP) coding-agent client over authenticated
@@ -10,18 +10,18 @@ loopback to the NInfer inference engine serving Qwen3.8 27B on your GPU.
 
 ## Choose your lane
 
-| GPU and host | Client route in v0.20.0 | Start here |
+| GPU and host | Client route in v0.21.0 | Start here |
 | --- | --- | --- |
 | RTX 5090 container on Windows 11 + Docker Desktop / WSL2 | Native Windows x64 client over local loopback `127.0.0.1:18089` | [RTX 5090 Windows route](#ready-route-native-windows-and-docker-desktop-wsl2) |
 | RTX 5090 container on Windows 11 / WSL2 or Linux | macOS arm64 client over a manual SSH tunnel (preview) | [macOS manual SSH route (preview)](#macos-client-over-a-manual-ssh-tunnel-preview) |
-| RTX 4090 native Windows 11 (alone or beside RTX 3090) | Native Windows x64 client over local loopback `127.0.0.1:18082`; UUID-bound; `v0.8.0-qwen38-4090-beta.5`, DFlash2 K=7, one request at a time (`C1`); component qualification, seven documented blocks, campaign, public install and restoration passed | [RTX 4090 native lane](#native-windows-rtx-4090-release-lane) |
-| RTX 3090 native Windows 11 (alone or beside RTX 4090) | Native Windows x64 client over local loopback `127.0.0.1:18082`; UUID-bound; `v0.8.0-qwen38-3090-beta.5`, DFlash2 K=7, two requests in flight (`C2`) over one shared 131,072-token pool; selected `native-v0.8.0-beta.5-tc-rtx3090`; component qualification, seven documented blocks, `C2` campaign, public install and restoration passed | [RTX 3090 native lane](#native-windows-rtx-3090-release-lane) |
+| RTX 4090 native Windows 11 (alone or beside RTX 3090) | Native Windows x64 client over local loopback `127.0.0.1:18082`; UUID-bound; `v0.8.0-qwen38-4090-beta.5`, DFlash2 K=7, one request at a time (`C1`) | [RTX 4090 native lane](#native-windows-rtx-4090-release-lane) |
+| RTX 3090 native Windows 11 (alone or beside RTX 4090) | Native Windows x64 client over local loopback `127.0.0.1:18082`; UUID-bound; `v0.8.0-qwen38-3090-beta.5`, DFlash2 K=7, two requests in flight (`C2`) over one shared 131,072-token pool; selected `native-v0.8.0-beta.5-tc-rtx3090` | [RTX 3090 native lane](#native-windows-rtx-3090-release-lane) |
 | RTX 5090 container with Linux x64 client under WSL2 only | WSL2 shell client over local loopback `127.0.0.1:18089` (no native Linux OS qualification) | [WSL2 Linux client](#wsl2-linux-client-over-local-loopback) |
 | Other GPU, non-WSL Linux client, or concurrent native serving | Unsupported | [Compatibility boundary](COMPATIBILITY.md) |
 
 ## Before you start
 
-- **Clone the tag and run the ready gate:** start from a clean clone of `v0.20.0` and verify
+- **Clone the tag and run the ready gate:** start from a clean clone of `v0.21.0` and verify
   `python3 scripts/verify_release.py --require-ready` (`py -3 scripts\verify_release.py --require-ready`
   on Windows). Never install from a moving branch, an untagged archive, or a manifest that has not
   passed the ready gate.
@@ -48,7 +48,7 @@ loopback to the NInfer inference engine serving Qwen3.8 27B on your GPU.
 ## Contributor acceptance and preflight
 
 You can exercise the stock client without a GPU: run
-`python3 scripts/client_acceptance.py --omp ./omp-darwin-arm64 --omp-sha256 SHA256 --omp-version omp/18.20.2 --local-rehearsal --receipt rehearsal.json`,
+`python3 scripts/client_acceptance.py --omp ./omp-darwin-arm64 --omp-sha256 SHA256 --omp-version omp/19.4.4 --local-rehearsal --receipt rehearsal.json`,
 substituting the binary and SHA-256 from the selected release's client descriptor (use
 `omp-windows-x64.exe` or `omp-linux-x64` on those platforms). The runner creates a disposable
 HOME and its own loopback Responses stub, checks a typed read-tool turn, continuation, a real
@@ -91,87 +91,54 @@ changing a running host.
 
 <a id="omp-18186-client"></a>
 
-## OMP 18.20.2 client
+## OMP 19.4.4 client
 
-Release `v0.20.0` selects unmodified upstream
-[Oh My Pi v18.20.2](https://github.com/can1357/oh-my-pi/releases/tag/v18.20.2), source
-`7c49c11aa5bbaf3f418406583096168ad5b8c6dc`, tree
-`bc176229265a781c3b502673566328bcb473466c`, release `445558988`.
-The [release notes](../releases/v0.20.0/NINFER_RELEASE_NOTES.md) and release-local
-`qualification/client-components.json` bind the exact platform assets. The
-v0.19.0 client→18.20.2 review
-covers source behavior and independent public-download integrity, not client execution or live acceptance.
+Release `v0.21.0` selects unmodified upstream
+[Oh My Pi v19.4.4](https://github.com/can1357/oh-my-pi/releases/tag/v19.4.4), source
+`a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree
+`f83adc2b5f70f65be432be8fffb2fdc18a0bf31c`, release `469595507`.
+The [release notes](../releases/v0.21.0/NINFER_RELEASE_NOTES.md) point to the client review and the
+release-local `qualification/client-components.json` binds the exact platform assets.
 
 | Platform | Published binary | SHA-256 |
 | --- | --- | --- |
-| Windows x64 | `omp-windows-x64.exe` (252,504,064 bytes) | `6dbb8ac30106f163fcb61d818e6756799a816cb58d63fc3e11a0d7af56abfb90` |
-| macOS arm64 | `omp-darwin-arm64` (224,277,648 bytes) | `e2de0974ce581bfcf2044ea795c712fa240fdf8304f7bdb4b3d81b154d2b57fc` |
-| Linux x64 under WSL2 | `omp-linux-x64` (288,860,336 bytes) | `f34cfa57311ed67a45f01bb1a21519cad4d74875d181316f00fa0cd6a4abcaaa` |
+| Windows x64 | `omp-windows-x64.exe` (321,485,568 bytes) | `1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78` |
+| macOS arm64 | `omp-darwin-arm64` (292,505,904 bytes) | `6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b` |
+| Linux x64 under WSL2 | `omp-linux-x64` (316,377,264 bytes) | `4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6` |
 
 - **Keep the three working compat keys:** per model, `compat.statefulResponses: true`,
   `compat.includeEncryptedReasoning: false`, `compat.supportsReasoningSummary: false`.
-  Remove obsolete operator `compat.thinkingLoopGuard`; the current schema/catalog does not use
-  that operator key. Leave the actual guard enabled and clear `PI_NO_THINKING_LOOP_GUARD`.
-- **Clear `PI_OPENAI_STATEFUL`** from environments and scripts; an inherited `0` disables chaining.
-  Omit old `compat.supportsImageDetailOriginal` overrides; custom Responses image detail stays auto.
+  Clear `PI_OPENAI_STATEFUL` from environments and scripts; an inherited `0` disables chaining.
+  Leave the stock loop guard enabled and do not opt in to stored-response polling or server-side
+  compaction. Stateful chaining's `store=true` does not turn on polling.
 - **Preserve exact selectors and effort:** `ninfer-beta/q38-ninfer`,
   `ninfer-native-3090/q38-ninfer`, `ninfer-native-4090/qwen3.8-27b`, and the worker's
-  `ninfer-heavy/qwen3.8-27b:medium`. Keep high→medium/off→low clamps, the stock
-  `qwen3.8-27b` replace / opaque `q38-ninfer` hashline edit defaults, declared 131072/32768 limits,
-  static fragments and existing concurrency limits. No discovery, service tiers, /fast, effortMap
-  or per-call-model opt-in is introduced. The stock default `high` is clamped to `medium` by
-  these explicit effort lists; do not remove them or send raw `high` to the shipped Qwen
-  template. Pin `tokenizer: qwen3` on the four opaque `q38-ninfer` model entries; the
+  `ninfer-heavy/qwen3.8-27b:medium`. Keep the explicit `low`, `medium`, `xhigh` effort list
+  (`high` selects `medium`, ordinary `off` selects `low`) and the declared 131072/32768
+  context/output limits. Pin `tokenizer: qwen3` on the four opaque `q38-ninfer` model entries; the
   canonical `qwen3.8-27b` entries already infer qwen3 and need no tokenizer override.
-- **Keep exact-loop detection on:** short whole-line/newline-spanning cycles retain four repeats
-  but now need 1024 repeated characters; short non-newline cycles remain four/180 and long cycles
-  three/1024. A truly induced loop must still fail closed. Uninduced boundaries are not passes.
-- **Keep default compaction:** reserve 19660 and strict >111412 trigger remain. The ordinary
-  summary output cap with an unset reserve is 13107, not the route's 32768. Length-stopped main, turn-prefix, handoff
-  and branch summaries fail visibly without committing partial context; a completed main summary
-  survives a truncated display-only short summary. Manual compaction now waits for persistence
-  replacement before delivering queued background results. Failure/cancellation and restart
-  continuation remain separate checks; snapcompact reader accounting adds no new vision scope.
+- **Keep the OMP daemon reachable for shared request limits.** Keep the configured provider limits.
+  If OMP cannot reach the daemon for admission, the client limits apply only within each process.
+  Restore daemon access before relying on a shared client queue across processes.
 - **Keep explicit fail-closed settings:** install or merge
   [fail-closed.yml](../examples/manual-tunnel/fail-closed.yml), including `retry.enabled=false`,
-  `retry.modelFallback=false` and `fallbackRevertPolicy=never`. `retry.enabled=false` alone does
-  not block the new missing-key pre-prompt fallback. Selected-provider outage must remain a failed
-  turn with no model content/provider switch and the original request-count oracle.
-- **Isolate auxiliary credentials:** ordinary file-read/nonce/outage routes do not request job
-  captions or optional auto-learn capture. A separately exercised eligible >15 s background job
-  can request a widget caption, whose role resolver may use smol credentials independently of
-  modelFallback. Use local-only auth for acceptance; separately attribute optional side requests.
-  Do not silently enable optional features or inherit cloud credentials to obtain coverage.
-- **Replay stays transcript-owned:** shared transport cleanup removes only
-  `internal_chat_message_metadata_passthrough` from replay copies, preserving legal metadata,
-  content and tool pairing without rewriting stored history. Native remote compaction is not
-  opted into. Repeat real continuation, tool/nonce, exit and checkpoint-owner restart gates with
-  the exact new platform binaries; source equality is not binary qualification.
-- **Windows wire and shell changes:** the rendered bash description removes the Windows
-  emulated-bash/not-cmd-or-PowerShell guidance and advertises runtime builtins ahead of PATH.
-  Native Windows command/path/PATHEXT dispatch and the common system/read/task/edit prompt
-  changes need fresh typed-call and linked-result observations; a `--tools read` marker alone
-  does not qualify bash, edit or task. Keep the local model fragments and fail-closed settings;
-  do not infer unchanged wire descriptions from an unchanged Responses serializer.
-- **18.20.2 prompt, shell and overflow changes:** the rendered system prompt is 119 bytes shorter
-  (no RFC-2119 preamble or Role heading) and the wait and task-spawn texts changed, so expect a
-  cold prefix on the first turn after the upgrade. Windows `.exe` dispatch from `find -exec`,
-  `xargs` and `env`, drive-root and pipe handling, and shell state kept across timeouts also
-  changed; repeat shell and session checks on the Windows routes rather than inferring them from
-  macOS. The engine's complete HTTP 400 `context_length_exceeded` body classifies as context
-  overflow through its structured code: overflow and HTTP 413 recover by compaction and
-  continuation on the same local provider and model, or fail visibly when nothing can be
-  compacted, never by a provider or model switch.
+  `retry.modelFallback=false` and `fallbackRevertPolicy=never`. Use local-only credentials;
+  do not enable optional providers or auxiliary cloud features. An unavailable local endpoint
+  must fail visibly without a model response or a provider switch. Bounded transport attempts
+  to that endpoint are not provider fallback.
+- **Keep transcripts and default local compaction.** If a stored parent response cannot be
+  found, the client can replay full input from its transcript. The structured HTTP 400
+  `context_length_exceeded` error and HTTP 413 can recover through local compaction on the selected
+  model when history can be reclaimed, or fail visibly. Neither is a reason to switch models.
+  System instructions and advertised tools can change between OMP versions; do not assume
+  warm-prefix reuse after replacing the binary.
 
 ## Acceptance evidence
 
-Fresh v0.20.0 execution passed on all five documented routes (host 2, macOS 10,
-Windows 5, RTX 4090 native 7, RTX 3090 native 7), all three stock OMP 18.20.2 clients,
-both native post-route campaigns and anonymous public installs, and independent restoration.
-No predecessor route receipt, waiver, transcript, component qualification or observed result qualifies this candidate.
-The [immutable v0.19.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.19.0/docs/QUICKSTART.md)
-retains the published predecessor's results and limitations. macOS remains preview; Linux
-is WSL2-only; vision remains RTX 5090 container-only. See [Releases](RELEASES.md).
+Runtime qualification is specific to the runtime bytes. See the [qualification summary](../releases/v0.21.0/qualification.json)
+for client, documented-route, native public-install and restoration status for this release. Use
+only acceptance bound to this guide, not receipts from another product tag. macOS remains preview;
+Linux is WSL2-only; vision remains RTX 5090 container-only. See [Releases](RELEASES.md).
 
 ## Current release at a glance
 
@@ -179,31 +146,31 @@ The following identities bind the selected component bytes; the ready gate remai
 
 | Lane | Runtime component and source | Model artifact | Serving profile and limits |
 | --- | --- | --- | --- |
-| RTX 5090 container (`127.0.0.1:18089`) | `v0.7.0-qwen38-5090-beta.9`; tag commit `ca4c39179921e85defa9141db5fff7c2b05d7136`; source `ca4c39179921e85defa9141db5fff7c2b05d7136`; server `06c73e9800b1911e89f0cbf825324f767dcdc4abfd4a497f51fc031b5e3d69b8`; archive `4ada5a1a3a4f602a9d4d9407b4c18c3625ea63ed4ce39191a1149b2c9a8b42f1` (`580025682` bytes) | Published v3 `81f924d4` (20,437,521,664 bytes) | `qwen38-5090-v0.13.0` / config `751d22dc405595c17ef129b9b57d3582908567e47e6aa39507c02b9b9da82a47`; strict origin auth, DFlash2 K7, BF16 KV, 131,072 context, C2, two extra device-state slots, 180 s pending timeout; host store `checkpoints-v020` |
+| RTX 5090 container (`127.0.0.1:18089`) | `v0.7.0-qwen38-5090-beta.9`; tag commit `ca4c39179921e85defa9141db5fff7c2b05d7136`; source `ca4c39179921e85defa9141db5fff7c2b05d7136`; server `06c73e9800b1911e89f0cbf825324f767dcdc4abfd4a497f51fc031b5e3d69b8`; archive `4ada5a1a3a4f602a9d4d9407b4c18c3625ea63ed4ce39191a1149b2c9a8b42f1` (`580025682` bytes) | Published v3 `81f924d4` (20,437,521,664 bytes) | `qwen38-5090-v0.13.0` / config `751d22dc405595c17ef129b9b57d3582908567e47e6aa39507c02b9b9da82a47`; strict origin auth, DFlash2 K7, BF16 KV, 131,072 context, C2, two extra device-state slots, 180 s pending timeout; host store `checkpoints-v021` |
 | RTX 4090 native Windows (`127.0.0.1:18082`) | `v0.8.0-qwen38-4090-beta.5`; tag commit `ca4c39179921e85defa9141db5fff7c2b05d7136`; source `ca4c39179921e85defa9141db5fff7c2b05d7136`; package `89f14b7b7b3b340c9afb7c37f97722b23f3dbbc122b809789c1685ff12fb111c` (`992174594` bytes); server `61e24366b103a89ae0d8ce2ad30a012fe6fab7cf70de1afdf8d1abd12acf4863`; config `0851d97937e45ccbe3233cc2e71f480f7797ed106c39e46bba3a5614dda12d2b` | Same model v3 | Default `native-v0.8.0-beta.5-rtx4090`; INT8 DFlash2 K7, 131,072 context, C1, 30 s pending timeout, two extra slots, 1,024-token prefill, 640 MiB admission headroom |
 | RTX 3090 native Windows (`127.0.0.1:18082`) | `v0.8.0-qwen38-3090-beta.5`; tag commit `ca4c39179921e85defa9141db5fff7c2b05d7136`; source `ca4c39179921e85defa9141db5fff7c2b05d7136`; package `873bbba30f9d63f3d43e4e93222b846ee7a451d23eefadcee2838612de8753b9` (`1011129509` bytes); server `2734d0e2583d67bafca35cbf498feafda9fd47dbef58c758a27da1dc5d59e158`; config `af98423ff7f3eca5c2621ab08a1e2b39f311a0af9eb7d91c1786882012037c46` | Same model v3 | Selected `native-v0.8.0-beta.5-tc-rtx3090`; INT8 DFlash2 K7, C2 over one 131,072-token pool, 180 s pending timeout, two extra slots, 1,024-token prefill, 768 MiB headroom, 350 W serving cap |
 
 The RTX 5090 image is
 `ghcr.io/alphastorm/ninfer-runtime@sha256:dc89893b90db89fe44b9605c4adca76ec5eb2a9dd314c68f284fa2fcbbe47ca6`.
-The [manifest](../releases/v0.20.0/manifest.json) binds all three runtime components to the published v3 model. Use its selected configuration and packaged
-launcher without adding experimental flags. New source bytes alone do not imply a performance
-gain or checkpoint compatibility; acceptance applies only to the exact bound bytes and routes.
+The [manifest](../releases/v0.21.0/manifest.json) binds all three runtime components to the published
+v3 model. Use its selected configuration and packaged launcher without adding experimental flags.
+Acceptance applies only to the exact bound bytes and routes.
 
 - **Sequential native ownership:** both native lanes are UUID/PCI-bound on a two-GPU Windows host
   and share port 18082. Stop the other lane first; C2 means two requests within the one active
   RTX 3090 lane, not concurrent native-lane serving. Keep prior roots/staging/checkpoints for rollback.
 - **Checkpoint boundary:** restore requires the same binary, model, profile and bearer key. Saves
-  are best effort under traffic; authoritative OMP transcripts remain replayable. The new container
-  host store `checkpoints-v020` is separate from predecessor `checkpoints-v019`, while the
-  container mount stays `/checkpoints-v013`. Never import prior generations or write into the
-  predecessor store.
+  are best effort under traffic; authoritative OMP transcripts remain replayable. The container
+  host store `checkpoints-v021` is separate from predecessor `checkpoints-v020` and older stores,
+  while the container mount stays `/checkpoints-v013`. Never import prior generations or write into
+  the predecessor store.
 - **Session capability:** `prompt_cache_key` names a session within one authenticated API-key
   principal. Use high-entropy unique keys; do not share that principal among mutually untrusted clients.
 - **Native durability:** the native schema-3 store is
   `cache/<release-instance-id>/session-checkpoints-v3`, such as
   `qwen38-4090-native-v0.8.0-beta.5-ca4c39179921`. Both native profiles require strict origin auth
   and a bearer key of at least 32 bytes. Preserve legacy generations without migration.
-- **Legacy owners:** use the immutable [v0.19.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.19.0/docs/QUICKSTART.md), or the immutable [v0.10.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.10.0/docs/QUICKSTART.md)
+- **Legacy owners:** use the immutable [v0.20.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/docs/QUICKSTART.md), or the immutable [v0.10.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.10.0/docs/QUICKSTART.md)
   or [v0.7.2 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.7.2/docs/QUICKSTART.md) for those lineages;
   do not mix their clients/fragments with this route.
 
@@ -221,7 +188,7 @@ Clone the tag in Windows and in the WSL2 distro that owns Docker (`Set-Execution
 the current window only):
 
 ```powershell
-git clone --branch v0.20.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
+git clone --branch v0.21.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
 if ($LASTEXITCODE -ne 0) { throw 'release clone failed' }
 Set-Location omp-ninfer
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -233,8 +200,8 @@ if ($LASTEXITCODE -ne 0) { throw 'ready gate failed' }
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$Url = 'https://github.com/can1357/oh-my-pi/releases/download/v18.20.2/omp-windows-x64.exe'
-$Expected = '6dbb8ac30106f163fcb61d818e6756799a816cb58d63fc3e11a0d7af56abfb90'
+$Url = 'https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe'
+$Expected = '1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78'
 Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile omp-windows-x64.exe
 if ((Get-FileHash omp-windows-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $Expected) { throw 'OMP binary checksum mismatch' }
 $Launcher = "$env:LOCALAPPDATA\OMP\omp.exe"
@@ -245,7 +212,7 @@ Remove-Item Env:PI_OPENAI_STATEFUL -ErrorAction SilentlyContinue
 if ($LASTEXITCODE -ne 0) { throw 'OMP version check failed' }
 ```
 
-The client version must be `omp/18.20.2` (to roll back, verify the previous pinned binary's
+The client version must be `omp/19.4.4` (to roll back, verify the previous pinned binary's
 checksum before replacing `omp.exe`). Inside WSL2, run **3. Prepare the model and key** and
 **4. Start NInfer** below, skip sections 5–6 (Docker Desktop exposes `127.0.0.1:18089` to native
 Windows), then run **Native Windows OMP** in section 7 and **Native Windows command forms** in
@@ -256,15 +223,15 @@ section 8.
 Requires Windows 11 x64, one RTX 4090 (sm_89), a supported NVIDIA driver, Git, PowerShell, Python 3
 (`py` launcher), and 40 GiB free disk. The installer binds the unique RTX 4090 UUID and PCI address
 even beside an RTX 3090 (use `-GpuUuid` if multiple RTX 4090 cards exist; never hide a card). Stop
-the other native lane on port `18082` first. The v0.20.0 route selects
-`v0.8.0-qwen38-4090-beta.5`, with DFlash2 K=7, INT8 KV, C1 and bounded pressure saves; component qualification, route, campaign, public install and restoration passed for v0.20.0.
+the other native lane on port `18082` first. The v0.21.0 route selects
+`v0.8.0-qwen38-4090-beta.5`, with DFlash2 K=7, INT8 KV, C1 and bounded pressure saves.
 The installer preserves the actual prior install for rollback. Keep prior native release roots
 and staging untouched for historical recovery; never import MTP3 checkpoints into the DFlash2
 runtime. If a stopped beta.2 incumbent refuses shutdown, follow the
 [native upgrade recovery](#upgrading-after-a-beta2-incomplete-shutdown) before attempting the installer.
 
 ```powershell
-git clone --branch v0.20.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
+git clone --branch v0.21.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
 if ($LASTEXITCODE -ne 0) { throw 'release clone failed' }
 Set-Location omp-ninfer
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -279,7 +246,7 @@ $VariantId = 'rtx4090-windows-native'
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 $ErrorActionPreference = 'Stop'
-$Manifest = Get-Content .\releases\v0.20.0\manifest.json -Raw | ConvertFrom-Json
+$Manifest = Get-Content .\releases\v0.21.0\manifest.json -Raw | ConvertFrom-Json
 $Variant = @($Manifest.components.ninfer_variants | Where-Object { $_.id -ceq $VariantId })
 if ($Variant.Count -ne 1 -or $Variant[0].status -cne 'qualified') {
   throw 'requested native runtime variant is not uniquely qualified'
@@ -470,10 +437,9 @@ if ($LASTEXITCODE -ne 0) { throw 'native restart failed' }
 Requires Windows 11 x64, one RTX 3090 (sm_86), a supported NVIDIA driver, Git, PowerShell, Python 3
 (`py` launcher), and 40 GiB free disk. The installer binds the card's UUID and PCI address even
 beside an RTX 4090 (use `-GpuUuid` if multiple RTX 3090 cards exist). Stop the other native lane on
-port `18082` first. The v0.20.0 route selects `v0.8.0-qwen38-3090-beta.5`, with DFlash2 K=7
+port `18082` first. The v0.21.0 route selects `v0.8.0-qwen38-3090-beta.5`, with DFlash2 K=7
 and C2 sharing one 131,072-token INT8 KV pool, OMP provider limit `2` and a 180 s pending
-timeout; component qualification, route, `C2` campaign, public install and restoration passed for v0.20.0
-(keep that `40 GiB` free-disk margin on the volume holding the install and checkpoint store so
+timeout (keep that `40 GiB` free-disk margin on the volume holding the install and checkpoint store so
 saves are not refused for disk capacity; pressure-save admission deferral remains tracked in
 [#89](https://github.com/alphastorm/ninfer/issues/89)). C2 is not simultaneous native-lane serving.
 The installer stops a running incumbent with that incumbent's own controller
@@ -483,7 +449,7 @@ checkpoints do not transfer into DFlash2. If a stopped beta.2 incumbent refuses 
 the [native upgrade recovery](#upgrading-after-a-beta2-incomplete-shutdown) before attempting the installer.
 
 ```powershell
-git clone --branch v0.20.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
+git clone --branch v0.21.0 --depth 1 https://github.com/alphastorm/omp-ninfer.git
 if ($LASTEXITCODE -ne 0) { throw 'release clone failed' }
 Set-Location omp-ninfer
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -498,7 +464,7 @@ $VariantId = 'rtx3090-windows-native'
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 $ErrorActionPreference = 'Stop'
-$Manifest = Get-Content .\releases\v0.20.0\manifest.json -Raw | ConvertFrom-Json
+$Manifest = Get-Content .\releases\v0.21.0\manifest.json -Raw | ConvertFrom-Json
 $Variant = @($Manifest.components.ninfer_variants | Where-Object { $_.id -ceq $VariantId })
 if ($Variant.Count -ne 1 -or $Variant[0].status -cne 'qualified') {
   throw 'requested native runtime variant is not uniquely qualified'
@@ -750,7 +716,8 @@ previous release exists.
 
 ### Package selection and fallback
 
-Each native GPU lane publishes **one selected package per component tag**. The fallback from
+Each native GPU lane publishes **one selected package per component tag**. Rolling back only the
+client does not require a runtime rollback. The runtime fallback from
 RTX 3090 beta.5 is exact rollback to its retained `v0.8.0-qwen38-3090-beta.4` and from RTX 4090 beta.5 to its
 retained `v0.8.0-qwen38-4090-beta.3` installation, using
 `Control-Release.ps1 -Action Rollback -StateRoot $StateRoot`. It is not an in-place switch to
@@ -773,7 +740,7 @@ From the tagged clone, install the release's checksummed `omp-linux-x64` and cop
 ```sh
 (
 set -euo pipefail
-CLIENT='releases/v0.20.0/qualification/client-components.json'
+CLIENT='releases/v0.21.0/qualification/client-components.json'
 URL=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["platforms"]["linux-x64"]["asset_url"])' "$CLIENT")
 EXPECTED=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["platforms"]["linux-x64"]["asset_sha256"])' "$CLIENT")
 VERSION=$(python3 -c 'import json,sys; print("omp/" + json.load(open(sys.argv[1]))["omp"]["distribution_version"])' "$CLIENT")
@@ -811,9 +778,9 @@ release failure. Restart NInfer with section 4 only after observing the failure.
 ## macOS client over a manual SSH tunnel (preview)
 
 The macOS arm64 client is a preview platform (stock upstream binary over a manual OpenSSH loopback
-tunnel, without a managed macOS installer or appliance service). Fresh acceptance of its **10** executable blocks
-against the `v0.7.0-qwen38-5090-beta.9` RTX 5090 container lane passed. Sections 3 and 4 also serve as
-the inference-host setup for the Windows and WSL2 Linux client routes.
+tunnel, without a managed macOS installer or appliance service) on the `v0.7.0-qwen38-5090-beta.9`
+RTX 5090 container lane. Sections 3 and 4 also serve as the inference-host setup for the Windows
+and WSL2 Linux client routes.
 
 ### Prerequisites
 
@@ -840,21 +807,21 @@ Run the chain as one block. A failed clone stops before entering any existing `o
 directory; the ready gate explicitly names the release being installed.
 
 ```sh
-git clone --branch v0.20.0 --depth 1 \
+git clone --branch v0.21.0 --depth 1 \
   https://github.com/alphastorm/omp-ninfer.git &&
 cd omp-ninfer &&
-python3 scripts/verify_release.py --release v0.20.0 --require-ready
+python3 scripts/verify_release.py --release v0.21.0 --require-ready
 ```
 
 ## 2. Install the OMP beta on the Mac
 
-Despite the retained heading, this installs the stock Oh My Pi 18.20.2 binary (`omp-darwin-arm64`):
+Despite the retained heading, this installs the stock Oh My Pi 19.4.4 binary (`omp-darwin-arm64`):
 
 ```sh
 (
 set -euo pipefail
-URL='https://github.com/can1357/oh-my-pi/releases/download/v18.20.2/omp-darwin-arm64'
-EXPECTED='e2de0974ce581bfcf2044ea795c712fa240fdf8304f7bdb4b3d81b154d2b57fc'
+URL='https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64'
+EXPECTED='6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b'
 curl --fail --location --output omp-darwin-arm64 "$URL"
 test "$(shasum -a 256 omp-darwin-arm64 | cut -d ' ' -f 1)" = "$EXPECTED"
 mkdir -p "$HOME/.local/bin"
@@ -865,7 +832,7 @@ unset PI_OPENAI_STATEFUL
 )
 ```
 
-The version must be `omp/18.20.2`; add `$HOME/.local/bin` to `PATH` before continuing.
+The version must be `omp/19.4.4`; add `$HOME/.local/bin` to `PATH` before continuing.
 
 ## 3. Prepare the model and key on the inference host
 
@@ -873,15 +840,15 @@ The version must be `omp/18.20.2`; add `$HOME/.local/bin` to `PATH` before conti
 ROOT="$HOME/.local/share/omp-ninfer"
 STATE="$HOME/.config/omp-ninfer"
 LOGS="$HOME/.local/state/omp-ninfer"
-CHECKPOINTS="$ROOT/checkpoints-v020"
+CHECKPOINTS="$ROOT/checkpoints-v021"
 install -d -m 700 "$ROOT" "$STATE" "$LOGS" "$CHECKPOINTS"
 
 MODEL_URL=$(python3 -c \
-  'import json; print(json.load(open("releases/v0.20.0/manifest.json"))["components"]["model"]["artifact_url"])')
+  'import json; print(json.load(open("releases/v0.21.0/manifest.json"))["components"]["model"]["artifact_url"])')
 MODEL_BYTES=$(python3 -c \
-  'import json; print(json.load(open("releases/v0.20.0/manifest.json"))["components"]["model"]["artifact_bytes"])')
+  'import json; print(json.load(open("releases/v0.21.0/manifest.json"))["components"]["model"]["artifact_bytes"])')
 MODEL_SHA256=$(python3 -c \
-  'import json; print(json.load(open("releases/v0.20.0/manifest.json"))["components"]["model"]["artifact_sha256"])')
+  'import json; print(json.load(open("releases/v0.21.0/manifest.json"))["components"]["model"]["artifact_sha256"])')
 MODEL="$ROOT/qwen3_8_27b-v3.ninfer"
 
 # a rerun with a complete file gets HTTP 416 from the CDN; the byte-count and checksum below decide
@@ -904,20 +871,19 @@ A rerun keeps an existing nonempty key, because checkpoint MACs and the copy eac
 bound to it. To rotate the key, stop NInfer, move the old key aside, rerun this block, and install
 the new key on every client; checkpoints saved under the old key no longer load.
 
-Release `v0.20.0` uses the separate host directory `checkpoints-v020`, still mounted at the profile's
-`/checkpoints-v013` container path. Keep predecessor `checkpoints-v019` and every older store,
+Release `v0.21.0` uses the separate host directory `checkpoints-v021`, still mounted at the profile's
+`/checkpoints-v013` container path. Keep predecessor `checkpoints-v020` and every older store,
 including legacy `checkpoints`, untouched for rollback; never mount them read-write
-into v0.20.0 or import their generations. Restore needs the exact binary, model, profile and bearer
-key; replay authoritative client transcripts for a fresh prefill across releases. The current
-component and documented-route evidence is fresh for v0.20.0, not inherited from the predecessor.
-See the [v0.20.0 compatibility matrix](../releases/v0.20.0/COMPATIBILITY.md).
+into v0.21.0 or import their generations. Restore needs the exact binary, model, profile and bearer
+key; replay authoritative client transcripts for a fresh prefill when changing stores.
+See the [v0.21.0 compatibility matrix](../releases/v0.21.0/COMPATIBILITY.md).
 
 ## 4. Start NInfer on the inference host
 
-For an upgrade from v0.19.0, stop the incumbent with its matching published v0.19.0
-stop script before using this release's launcher. Keeping a v0.19.0 container running
-does not activate `v0.7.0-qwen38-5090-beta.9`. Follow the immutable guide for the incumbent, preserve its
-stores, and replay prior transcripts rather than importing them.
+For an upgrade from v0.20.0, stop the incumbent with its matching published stop script before
+using this release's launcher. The RTX 5090 image is unchanged, but this product tag selects a
+separate host checkpoint store. Follow the immutable guide for the incumbent, preserve its store
+for rollback, and replay prior transcripts rather than importing checkpoint generations.
 
 ```sh
 ./examples/manual-tunnel/start-ninfer.sh \
@@ -1232,7 +1198,7 @@ the failure.
 
 The RTX 5090/RTX 4090 single-GPU fleet recipe belongs to the
 [immutable v0.10.0 guide](https://github.com/alphastorm/omp-ninfer/blob/v0.10.0/docs/QUICKSTART.md#fleet-the-two-qualified-lanes-in-one-omp-configuration)
-and does not qualify a cross-release fleet or concurrent native serving in v0.20.0.
+and does not qualify a cross-release fleet or concurrent native serving in v0.21.0.
 
 ## Replicating sessions off the machine
 

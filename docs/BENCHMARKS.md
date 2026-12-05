@@ -39,11 +39,12 @@ published result. None is a universal GPU, model, or end-to-end latency claim.
 <a id="current-qualified-results--v0190"></a>
 ## Current qualified results
 
-Release **v0.20.0** (2026-11-17) binds the measurements below, and each row links its qualification
-receipt. All three lanes were measured again on packages built from one engine source
-(`ca4c3917`). Component identities and per-lane limits are in
-[Current release](FACTS.md#current-release), and end-to-end install and route acceptance results
-are in [Evidence](FACTS.md#evidence).
+Release **v0.21.0** (2026-12-05) carries all three GPU runtimes unchanged from **v0.20.0**
+(2026-11-17, engine source `ca4c3917`) and makes no new runtime speed, quality, or durability
+measurement claim. The table below keeps the **v0.20.0** qualification receipts for those exact
+runtime bytes. Component identities and per-lane limits are in
+[Current release](FACTS.md#current-release), and `v0.21.0` install and route acceptance results are
+in [Evidence](FACTS.md#evidence).
 
 | Lane | Gate | Result | Receipt |
 | --- | --- | --- | --- |
@@ -57,7 +58,7 @@ are in [Evidence](FACTS.md#evidence).
 | RTX 3090 native Windows, `v0.8.0-qwen38-3090-beta.5` | `benchmark_c1` (4,541 prompt / 1,024 completion tokens, DFlash2 K=7) | **226.33 tok/s** decode at **83.14%** DFlash2 acceptance; **982.36 tok/s** prefill; 9.283 s wall, 22,584 MiB peak, 350.13 W peak (`350.0 W` enforced cap across all `56` samples, `0` over `355.0 W` envelope) | [`releases/v0.20.0/qualification/rtx3090.json`](../releases/v0.20.0/qualification/rtx3090.json) |
 | RTX 3090 native Windows, `v0.8.0-qwen38-3090-beta.5` | `persistence`, `protocol`, `state_security` | **passed** — 1,647 cached tokens after an explicit save and 1,650 after a graceful `stop-event` flush, across a 46.923 s restart. OpenAI Chat and Responses protocol checks, including JSON-schema output and 128-character tool names, and Windows state-directory access-control checks also passed. Upgrade, rollback, and repair rehearsals from `v0.8.0-qwen38-3090-beta.4` passed separately ([`rtx3090-upgrade.json`](../releases/v0.20.0/qualification/rtx3090-upgrade.json)). | [`releases/v0.20.0/qualification/rtx3090.json`](../releases/v0.20.0/qualification/rtx3090.json) |
 
-Gate-by-gate detail for this release is the first record under
+The `v0.21.0` carried-runtime boundary and `v0.20.0` gate-by-gate detail are the top records under
 [Historical measurements](#historical-measurements).
 
 ## Method
@@ -225,6 +226,26 @@ a new record is added and an old one is not edited. For what is true today, read
 above and the [canonical facts](FACTS.md#current-release).
 
 ## Historical measurements
+
+### v0.21.0 client-only update: carried v0.20.0 runtimes and acceptance boundary
+
+Release `v0.21.0` (published 2026-12-05, stock OMP `19.4.4`) carries all three `v0.20.0` GPU
+runtimes byte-identical from engine source `ca4c3917`: RTX 5090 `v0.7.0-qwen38-5090-beta.9`, native
+RTX 4090 `v0.8.0-qwen38-4090-beta.5`, and native RTX 3090 `v0.8.0-qwen38-3090-beta.5`, together with
+the shared Qwen3.8 27B model container v3 `81f924d4` and their serving configurations. No runtime
+qualification, quality screen, or speed suite was re-run for `v0.21.0`, and this release makes no
+new runtime performance, quality, or durability measurement claim; the per-lane runtime figures
+remain the `v0.20.0` receipts below. Fresh `2026-12-05` documented-route acceptance on frozen
+`omp-ninfer` candidate `c35c05ed` passed all five routes (`31/31` blocks), all three stock `19.4.4` clients, both
+native post-route campaigns and anonymous public installs, and independent restoration (`437.007 s`
+RTX 5090 hold, `538.745 s` RTX 4090 window, `1,469.7 s` RTX 3090 window;
+[`documented-routes.json`](../releases/v0.21.0/acceptance/documented-routes.json) `80a294a2`,
+[`composed-external-installation.json`](../releases/v0.21.0/acceptance/composed-external-installation.json)
+`a6d5e40d`, [`rtx4090-public-install.json`](../releases/v0.21.0/acceptance/rtx4090-public-install.json)
+`ff512b3b`, [`rtx3090-public-install.json`](../releases/v0.21.0/acceptance/rtx3090-public-install.json)
+`f95aeba4`, [restoration](measurements/v0210-acceptance-restoration.json) `6bbfb514`). Route
+completion and window hold durations are installation acceptance, not throughput or reclaim-latency
+benchmarks.
 
 ### v0.20.0 one-source re-cut: identity-first misses, powered `EXP-085` quality screens, and speed gates
 

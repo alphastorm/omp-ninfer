@@ -1,0 +1,81 @@
+{
+    "artifact_type":  "omp_ninfer_documented_route_run",
+    "schema_version":  1,
+    "lane":  "rtx5090-windows-client",
+    "document":  "docs/QUICKSTART.md",
+    "document_sha256":  "532fd94306ed36a40758da5492325504444e698ea2155a73663124c1678da4be",
+    "started_utc":  "2026-12-05T09:42:30.4197769Z",
+    "host_os":  "Microsoft Windows 11 Pro",
+    "powershell":  "5.1.26100.10068",
+    "elevated":  true,
+    "clone_commit":  "c35c05eda9669ae773e7c37b7ae7f747b28db0c2",
+    "steps":  [
+                  {
+                      "position":  1,
+                      "slug":  "clone-and-verify",
+                      "heading":  "Clone and verify the exact product release",
+                      "index":  0,
+                      "block_sha256":  "424d183b3b736cbcb3c81e79c7cf415cc1756c9789009a7cd983817e75d8dd7d",
+                      "executed_sha256":  "424d183b3b736cbcb3c81e79c7cf415cc1756c9789009a7cd983817e75d8dd7d",
+                      "started_utc":  "2026-12-05T09:42:30.5977094Z",
+                      "status":  "substituted",
+                      "elapsed_seconds":  12.64,
+                      "error":  null,
+                      "substitution":  "cloned commit c35c05eda9669ae773e7c37b7ae7f747b28db0c2 in place of the tag this run\u0027s acceptance creates; verified as installable, not ready"
+                  },
+                  {
+                      "position":  2,
+                      "slug":  "client-install",
+                      "heading":  "Install the exact native Windows client",
+                      "index":  0,
+                      "block_sha256":  "5e4faeaf9435a66d83f2c7254917f241854ef8c7ee3d61d30a22a74f45f3d52c",
+                      "executed_sha256":  "5e4faeaf9435a66d83f2c7254917f241854ef8c7ee3d61d30a22a74f45f3d52c",
+                      "started_utc":  "2026-12-05T09:42:43.2775818Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  3.577,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  3,
+                      "slug":  "provider",
+                      "heading":  "Native Windows OMP",
+                      "index":  0,
+                      "block_sha256":  "6a97e3c6169a66a4183dbab07e0734a637c2d9e146d6d19245efabfda8d80cff",
+                      "executed_sha256":  "6a97e3c6169a66a4183dbab07e0734a637c2d9e146d6d19245efabfda8d80cff",
+                      "started_utc":  "2026-12-05T09:42:46.8582135Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  0.094,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  4,
+                      "slug":  "acceptance",
+                      "heading":  "Native Windows command forms",
+                      "index":  0,
+                      "block_sha256":  "499018df9d1336d7d48ea2ac88966f42e6eeb15ac0db9a48e70dd4495601792a",
+                      "executed_sha256":  "499018df9d1336d7d48ea2ac88966f42e6eeb15ac0db9a48e70dd4495601792a",
+                      "started_utc":  "2026-12-05T09:42:46.9442101Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  12.871,
+                      "error":  null,
+                      "substitution":  null
+                  },
+                  {
+                      "position":  5,
+                      "slug":  "fail-closed",
+                      "heading":  "Native Windows command forms",
+                      "index":  1,
+                      "block_sha256":  "1968150b182268490f8f4024a3aad3ce1a11c6ea76108b9d5dd60a552b912cc9",
+                      "executed_sha256":  "1968150b182268490f8f4024a3aad3ce1a11c6ea76108b9d5dd60a552b912cc9",
+                      "started_utc":  "2026-12-05T09:42:59.8166168Z",
+                      "status":  "passed",
+                      "elapsed_seconds":  37.975,
+                      "error":  null,
+                      "substitution":  null
+                  }
+              ],
+    "status":  "passed",
+    "completed_utc":  "2026-12-05T09:43:37.8188289Z"
+}

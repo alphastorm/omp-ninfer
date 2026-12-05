@@ -106,6 +106,23 @@ jobs:
           assert json.loads(receipt.read_bytes())["passed"]
           assert "Stock client daemon started:" in result.stderr, "capped client never started a daemon"
           assert not list(homes.glob("omp-client-acceptance-*")), "proof HOME remains"
+          # The parallel proof writes client settings before its first turn. Run that setup with the
+          # pinned client, so a setting the client no longer accepts fails here instead of on hardware.
+          import argparse, hashlib, tempfile
+          assert hashlib.sha256(binary.read_bytes()).hexdigest() == digest
+          sys.path.insert(0, "scripts")
+          import omp_parallel_proof
+          agent = root / "seed" / ".omp" / "agent"
+          agent.mkdir(parents=True)
+          for name, text in (("models.yml", "providers: {}\n"), ("config.yml", "{}\n"),
+                             ("ninfer-beta.key", "0" * 64 + "\n")):
+              (agent / name).write_text(text, encoding="utf-8")
+          tempfile.tempdir = str(homes)
+          with omp_parallel_proof.temporary_client_home("omp-parallel-proof-", binary, "omp/19.4.4") as home:
+              omp_parallel_proof.prepare_home(argparse.Namespace(
+                  omp=binary, omp_version="omp/19.4.4", home=root / "seed", key_file="ninfer-beta.key",
+                  provider="ninfer-beta", model="ninfer-beta/q38-ninfer", max_in_flight=2), home)
+          assert not list(homes.glob("omp-parallel-proof-*")), "proof HOME remains"
       - name: Parse every host and example PowerShell script
         shell: pwsh
         run: |

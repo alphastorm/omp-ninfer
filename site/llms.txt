@@ -6,8 +6,8 @@
 > (served model). Community project; not affiliated with or endorsed by Oh My Pi, Qwen, or
 > NVIDIA.
 
-Qualified on RTX 5090 · 4090 · 3090 — **v0.20.0** (published 2026-11-17, GitHub Latest), stock
-**Oh My Pi 18.20.2**. The 0.x series supports only the latest published release and its exact
+Qualified on RTX 5090 · 4090 · 3090 — **v0.21.0** (published 2026-12-05, GitHub Latest), stock
+**Oh My Pi 19.4.4**. The 0.x series supports only the latest published release and its exact
 manifest and profiles.
 
 ## Lanes
@@ -27,7 +27,8 @@ The lane runtimes are builds of the `alphastorm/ninfer` fork of [`Neroued/ninfer
 - **RTX 4090:** 252.74 tok/s decode (measured with one request at a time); 83.45 s exact 130,048-token retrieval.
 - **RTX 3090:** 226.33 tok/s decode (measured with one request at a time); 188.32 s exact 130,048-token retrieval.
 
-Each lane is measured on its own gate, so the lanes are not a ranking; method and receipts are in
+All three GPU runtimes carry unchanged from `v0.20.0`, so the measurements above are from `v0.20.0`
+(each lane on its own gate, not a ranking); method and receipts are in
 [current qualified results](https://github.com/alphastorm/omp-ninfer/blob/main/docs/BENCHMARKS.md#current-qualified-results).
 
 ## Invariants
@@ -41,13 +42,13 @@ Each lane is measured on its own gate, so the lanes are not a ranking; method an
 
 Every documented install route (five routes, 31 command blocks) was run end to end on the current release with unmodified Oh My Pi
 on three client platforms, including both native Windows package installs:
-[acceptance receipt](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/releases/v0.20.0/acceptance/composed-external-installation.json). All results are owner-operated measurements.
+[acceptance receipt](https://github.com/alphastorm/omp-ninfer/blob/v0.21.0/releases/v0.21.0/acceptance/composed-external-installation.json). All results are owner-operated measurements.
 
 ## Release authorities
 
-- [Release manifest](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/releases/v0.20.0/manifest.json): exact client, runtime, model, and profile pins
-- [Release notes](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/releases/v0.20.0/NINFER_RELEASE_NOTES.md): release composition, client SHA-256 digests, acceptance, and support boundaries
-- [Tagged quickstart](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/docs/QUICKSTART.md): immutable installation guide for the current release
+- [Release manifest](https://github.com/alphastorm/omp-ninfer/blob/v0.21.0/releases/v0.21.0/manifest.json): exact client, runtime, model, and profile pins
+- [Release notes](https://github.com/alphastorm/omp-ninfer/blob/v0.21.0/releases/v0.21.0/NINFER_RELEASE_NOTES.md): release composition, client SHA-256 digests, acceptance, and support boundaries
+- [Tagged quickstart](https://github.com/alphastorm/omp-ninfer/blob/v0.21.0/docs/QUICKSTART.md): immutable installation guide for the current release
 
 ## Living canonical documents
 
