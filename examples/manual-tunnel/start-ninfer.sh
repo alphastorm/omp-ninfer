@@ -177,6 +177,8 @@ values = (
     manifest["components"]["ninfer"]["upstream_commit"],
     manifest["components"]["model"]["artifact_sha256"],
     manifest["runtime_identity"]["configuration_sha256"],
+    manifest["components"]["model"]["artifact_name"],
+    manifest["runtime_identity"]["public_model_id"],
 )
 for value in values:
     if not isinstance(value, str) or not value:
@@ -191,6 +193,8 @@ EXPECTED_SOURCE_COMMIT=${RELEASE_VALUES[3]}
 EXPECTED_UPSTREAM_COMMIT=${RELEASE_VALUES[4]}
 EXPECTED_MODEL_SHA256=${RELEASE_VALUES[5]}
 EXPECTED_CONFIG_SHA256=${RELEASE_VALUES[6]}
+CONTAINER_MODEL=/models/${RELEASE_VALUES[7]}
+EXPECTED_MODEL_ID=${RELEASE_VALUES[8]}
 
 PROFILE_VALUES=()
 while IFS= read -r -d '' value; do
@@ -246,6 +250,7 @@ for value in (
     served["--max-context"],
     served["--kv-dtype"],
     str(server.get("status_schema_version", 1)),
+    str(profile["runtime_host"].get("container_memory_mib", 0)),
     *server["arguments"],
 ):
     print(value, end="\0")
@@ -264,7 +269,12 @@ EXPECTED_MAX_CONCURRENCY=${PROFILE_VALUES[9]}
 EXPECTED_MAX_CONTEXT=${PROFILE_VALUES[10]}
 EXPECTED_KV_CACHE=${PROFILE_VALUES[11]}
 EXPECTED_STATUS_SCHEMA=${PROFILE_VALUES[12]}
-PROFILE_ARGS=("${PROFILE_VALUES[@]:13}")
+CONTAINER_MEMORY_MIB=${PROFILE_VALUES[13]}
+PROFILE_ARGS=("${PROFILE_VALUES[@]:14}")
+MEMORY_ARGS=()
+if ((CONTAINER_MEMORY_MIB > 0)); then
+  MEMORY_ARGS=(--memory "${CONTAINER_MEMORY_MIB}m" --memory-swap "${CONTAINER_MEMORY_MIB}m")
+fi
 
 if [[ ! -f "$MODEL_PATH" ]]; then
   printf 'error: model is not a regular file: %s\n' "$MODEL_PATH" >&2
@@ -309,15 +319,15 @@ fi
 # read; an empty mount seen from inside a throwaway container is one line.
 STAGING_PROBE=$(
   docker run --rm \
-    --volume "$MODEL_PATH:/models/qwen3_8_27b.ninfer:ro" \
+    --volume "$MODEL_PATH:$CONTAINER_MODEL:ro" \
     --volume "$API_KEY_FILE:/run/secrets/ninfer_api_key:ro" \
     --volume "$CHECKPOINT_DIR:$CHECKPOINT_MOUNT_TARGET" \
     --entrypoint /bin/sh "$IMAGE" -c \
     'printf "model=%s key=%s store=%s mem=%s\n" \
-       "$(wc -c < /models/qwen3_8_27b.ninfer 2>/dev/null | tr -d "[:space:]" || echo 0)" \
+       "$(wc -c < "$2" 2>/dev/null | tr -d "[:space:]" || echo 0)" \
        "$(wc -c < /run/secrets/ninfer_api_key 2>/dev/null | tr -d "[:space:]" || echo 0)" \
        "$(test -d "$1" && echo directory || echo missing)" \
-       "$(awk "/^MemTotal:/ {print int(\$2 / 1024)}" /proc/meminfo)"' sh "$CHECKPOINT_MOUNT_TARGET"
+       "$(awk "/^MemTotal:/ {print int(\$2 / 1024)}" /proc/meminfo)"' sh "$CHECKPOINT_MOUNT_TARGET" "$CONTAINER_MODEL"
 ) || {
   printf 'error: Docker could not read this route'"'"'s bind mounts from a throwaway container\n' >&2
   exit 1
@@ -349,9 +359,9 @@ if ((MINIMUM_RUNTIME_MEMORY_MIB > 0)) && ((PROBE_MEMORY_MIB < MINIMUM_RUNTIME_ME
   printf 'error: profile %s needs %s MiB of runtime-host memory; this host offers %s MiB\n' \
     "$PROFILE_ID" "$MINIMUM_RUNTIME_MEMORY_MIB" "$PROBE_MEMORY_MIB" >&2
   printf 'On Docker Desktop the container sees the WSL utility VM, which takes half the machine'"'"'s\n' >&2
-  printf 'RAM by default. Raise it in %%UserProfile%%\\.wslconfig:\n\n  [wsl2]\n  memory=32GB\n\n' >&2
-  printf 'then `wsl --shutdown` and retry. A host that cannot give the container this much memory\n' >&2
-  printf 'runs v0.6.10, whose smaller pool holds one session at the ceiling and two of about 75,000.\n' >&2
+  printf 'RAM by default. Raise it in %%UserProfile%%\\.wslconfig:\n\n  [wsl2]\n  memory=%sGB\n\n' \
+    "$(( (MINIMUM_RUNTIME_MEMORY_MIB + 1023) / 1024 + 4 ))" >&2
+  printf 'then `wsl --shutdown` and retry.\n' >&2
   exit 1
 fi
 
@@ -364,6 +374,7 @@ CONTAINER_ID=$(
   docker run --detach \
     --name "$CONTAINER" \
     --restart no \
+    ${MEMORY_ARGS[@]+"${MEMORY_ARGS[@]}"} \
     --gpus all \
     --network "$CONTAINER_NETWORK_MODE" \
     --publish "$PUBLISHED_BIND_HOST:$PUBLISHED_PORT:$CONTAINER_PORT" \
@@ -376,13 +387,13 @@ CONTAINER_ID=$(
     --label "org.omp-ninfer.profile=$PROFILE_ID" \
     --label "org.ninfer.source-commit=$EXPECTED_SOURCE_COMMIT" \
     --label "org.ninfer.config-sha256=$EXPECTED_CONFIG_SHA256" \
-    --volume "$MODEL_PATH:/models/qwen3_8_27b.ninfer:ro" \
+    --volume "$MODEL_PATH:$CONTAINER_MODEL:ro" \
     --volume "$API_KEY_FILE:/run/secrets/ninfer_api_key:ro" \
     --volume "$LOG_DIR:/logs" \
     --volume "$CHECKPOINT_DIR:$CHECKPOINT_MOUNT_TARGET" \
     "$IMAGE" \
     /usr/local/bin/ninfer-serve \
-    /models/qwen3_8_27b.ninfer \
+    "$CONTAINER_MODEL" \
     "${PROFILE_ARGS[@]}" \
     --api-key-file /run/secrets/ninfer_api_key \
     --request-log-jsonl /logs/requests.jsonl
@@ -436,6 +447,7 @@ python3 - \
   "$EXPECTED_MAX_CONTEXT" \
   "$EXPECTED_KV_CACHE" \
   "$EXPECTED_STATUS_SCHEMA" \
+  "$EXPECTED_MODEL_ID" \
   "http://$PUBLISHED_BIND_HOST:$PUBLISHED_PORT/v1/ninfer/status" <<'PY'
 import json
 import sys
@@ -445,7 +457,7 @@ import urllib.request
 from pathlib import Path
 
 (key_path, upstream, source, binary_sha, model_sha, config_sha, deployment_profile,
- max_concurrency, max_context, kv_cache, status_schema, status_url) = sys.argv[1:]
+ max_concurrency, max_context, kv_cache, status_schema, model_id, status_url) = sys.argv[1:]
 api_key = Path(key_path).read_text(encoding="utf-8").strip()
 request = urllib.request.Request(
     status_url,
@@ -478,7 +490,7 @@ expected = {
     "binary_sha256": (identity.get("binary_sha256"), binary_sha),
     "model_artifact_sha256": (identity.get("model_artifact_sha256"), model_sha),
     "config_sha256": (identity.get("config_sha256"), config_sha),
-    "public_model_id": (runtime.get("public_model_id"), "q38-ninfer"),
+    "public_model_id": (runtime.get("public_model_id"), model_id),
     "max_context": (runtime.get("max_context"), int(max_context)),
     "kv_cache": (runtime.get("kv_cache"), kv_cache),
     "max_concurrency": (scheduler.get("max_concurrency"), int(max_concurrency)),

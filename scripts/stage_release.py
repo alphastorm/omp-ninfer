@@ -69,7 +69,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_compatibility import OMP_PROFILE_PLATFORMS
-from release_profiles import stamp_profile
+from release_profiles import LANE_TEMPLATE, apply_lane_template, lane_runtime, stamp_profile
 from rebind_release import save as save_profile
 from verify_release import (
     ContractError,
@@ -79,8 +79,10 @@ from verify_release import (
     client_pin_locations,
     effective_native_model,
     load_json,
+    requires_model_change,
     validate_dependency_sbom,
     validate_model_component,
+    lane_template_errors,
     validate_upstream_client_bindings,
     validate_upstream_omp_component,
     configuration_identity,
@@ -267,6 +269,9 @@ def main() -> int:
     parser.add_argument("--profile-template-dir", type=Path,
                         help="new server-profile shapes; identity/client pins are filled from "
                              "this cut and templates are promoted only at the lane pin")
+    parser.add_argument("--lane-template", type=Path,
+                        help="shared RTX 5090 model, tuning, client and memory contract")
+    parser.add_argument("--lifecycle-sha256", help="SHA-256 of tools/lifecycle/ninfer_container.py at --source-commit")
     args = parser.parse_args()
     if args.require_clean_client and args.omp_component is None:
         parser.error("--require-clean-client requires --omp-component")
@@ -330,8 +335,28 @@ def main() -> int:
     # The archive is named by the RUNTIME version embedded in the release tag, which can
     # trail the product release (e.g. product v0.4.6 shipping runtime v0.4.5).
     runtime_version = args.release_tag.split("-", 1)[0]
+    family = "qwen4" if "-qwen4-5090-" in args.release_tag else "qwen38"
+    lane = None
+    lane_bytes = None
+    if family == "qwen4" or args.lane_template:
+        path = args.lane_template or src_dir / LANE_TEMPLATE
+        if not path.is_file() or family != "qwen4":
+            parser.error("a Qwen4 component and its --lane-template must be staged together")
+        lane_bytes = path.read_bytes()
+        lane = json.loads(lane_bytes)
+        if errors := lane_template_errors(lane):
+            parser.error("; ".join(errors))
+        if (args.profile_template_dir or any(v is not None for v in
+                (args.model_bytes, args.model_sha256, args.model_revision))):
+            parser.error("the lane template owns the model and server shape")
+        if args.lane_template and args.keep_deployment_profile:
+            parser.error("--lane-template requires a new --config-sha")
+        if args.lane_template and not re.fullmatch(r"[0-9a-f]{64}", args.lifecycle_sha256 or ""):
+            parser.error("--lane-template requires --lifecycle-sha256 at the runtime source")
+    if args.lifecycle_sha256 and not args.lane_template:
+        parser.error("--lifecycle-sha256 requires --lane-template")
     archive = args.archive_name or (
-        f"ninfer-qwen38-rtx5090-{runtime_version}-linux-x86_64-cuda13.1.tar.gz"
+        f"ninfer-{family}-rtx5090-{runtime_version}-linux-x86_64-cuda13.1.tar.gz"
     )
     download = f"https://github.com/alphastorm/ninfer/releases/download/{args.release_tag}"
     source_manifest = load(src_dir / "manifest.json")
@@ -340,6 +365,8 @@ def main() -> int:
         f"{args.source_tag}/runtime-source-{args.source_commit[:8]}.tar.gz"
     )
     source_runtime = source_manifest["components"]["ninfer"]
+    if family == "qwen4" and "-qwen4-5090-" not in source_runtime["release_tag"] and not args.upstream_commit:
+        parser.error("changing engine lines requires --upstream-commit; the native upstream base does not transfer")
     source_metadata = {}
     changed_source = source_archive_url != source_runtime["source_archive_url"]
     if changed_source or args.source_archive is not None or args.checksums is not None:
@@ -403,16 +430,19 @@ def main() -> int:
             parser.error("; ".join(pin_errors))
     model = source_manifest["components"]["model"]
     model_inputs = (args.model_revision, args.model_sha256, args.model_bytes)
-    if any(value is not None for value in model_inputs):
-        if any(value is None for value in model_inputs):
-            parser.error("--model-revision, --model-sha256 and --model-bytes must be supplied together")
-        model = dict(model, revision=args.model_revision, artifact_sha256=args.model_sha256,
-                     artifact_bytes=args.model_bytes)
+    if lane is not None or any(value is not None for value in model_inputs):
+        if lane is not None:
+            model = dict(lane["model"])
+        else:
+            if any(value is None for value in model_inputs):
+                parser.error("--model-revision, --model-sha256 and --model-bytes must be supplied together")
+            model = dict(model, revision=args.model_revision, artifact_sha256=args.model_sha256,
+                         artifact_bytes=args.model_bytes)
         model["artifact_url"] = (
             f"{model['repository']}/resolve/{model['revision']}/{model['artifact_name']}"
         )
         model_errors: list[str] = []
-        validate_model_component(model, "components.model", model_errors)
+        validate_model_component(model, "components.model", model_errors, family=family)
         if model_errors:
             parser.error("; ".join(model_errors))
     model_changed = model != source_manifest["components"]["model"]
@@ -425,11 +455,11 @@ def main() -> int:
     # qwen38-5090-v0.6.3): a kept profile is the one the source manifest records, not one
     # derived from the source release number.
     profile_from = (
-        f"qwen38-5090-{args.profile_from}" if args.profile_from
+        f"{source_manifest['runtime_identity']['deployment_profile'].split('-5090-')[0]}-5090-{args.profile_from}" if args.profile_from
         else source_manifest["runtime_identity"]["deployment_profile"]
     )
     profile_to = (
-        profile_from if args.keep_deployment_profile else f"qwen38-5090-{args.release}"
+        profile_from if args.keep_deployment_profile else f"{family}-5090-{args.release}"
     )
     config_sha = (
         source_manifest["runtime_identity"]["configuration_sha256"]
@@ -475,6 +505,8 @@ def main() -> int:
         clients = {key: omp_descriptor["platforms"][platform]
                    for key, platform in OMP_PROFILE_PLATFORMS.items()}
     for name, profile in staged_profiles.items():
+        if lane is not None:
+            apply_lane_template(profile, lane, profile_to)
         stamp_profile(profile, args.release, profile_manifest, clients)
         if configuration_identity(profile) != config_sha:
             parser.error(f"profile snapshot {name} cannot represent --config-sha; "
@@ -482,6 +514,8 @@ def main() -> int:
 
     # 1. Copy the tree.
     shutil.copytree(src_dir, dst_dir, dirs_exist_ok=bool(prepared))
+    if args.lane_template is not None:
+        (dst_dir / LANE_TEMPLATE).write_bytes(lane_bytes)
     if "NINFER_RELEASE_NOTES.md" in prepared:
         (dst_dir / "NINFER_RELEASE_NOTES.md").write_bytes(prepared["NINFER_RELEASE_NOTES.md"])
     # A predecessor audit describes its staged bytes, not this successor's mutations.
@@ -533,6 +567,8 @@ def main() -> int:
     })
     manifest["runtime_identity"]["deployment_profile"] = profile_to
     manifest["runtime_identity"]["configuration_sha256"] = config_sha
+    if lane is not None:
+        manifest["runtime_identity"].update(lane_runtime(lane))
     for name, template in staged_profiles.items():
         output = dst_dir / "profiles" / name
         output.parent.mkdir(exist_ok=True)
@@ -549,6 +585,9 @@ def main() -> int:
     # gated on a fresh composed acceptance against the published component.
     manifest["status"] = "draft"
     manifest["qualification"]["external_installation_passed"] = False
+    model_comparison_pending = requires_model_change(manifest, source_manifest)
+    if model_comparison_pending:
+        manifest["qualification"]["runtime_release_eligible"] = False
     manifest["publication"]["blockers"] = [
         f"external-installation acceptance has not been rerun against the published "
         f"{args.release_tag} component and runtime image {args.image_digest[7:15]}; the "
@@ -612,18 +651,18 @@ def main() -> int:
         compatibility = load(compat_path)
         bind_upstream_client(compatibility, omp_descriptor, args.release)
         dump(compat_path, compatibility)
-    if prepared_contracts is not None or profile_templates:
+    if prepared_contracts is not None or profile_templates or lane is not None:
         compatibility = load(compat_path)
         if prepared_contracts is not None:
             compatibility["runtime_contracts"] = prepared_contracts
-        if profile_templates:
-            server = next(iter(profile_templates.values()))["server"]
+        if profile_templates or lane is not None:
+            server = next(iter(staged_profiles.values()))["server"]
             for profile in compatibility["profiles"]:
                 profile["runtime"].update(
                     speculative_backend=argument_value(server["arguments"], "--spec"),
                     draft_tokens=int(argument_value(server["arguments"], "--draft-tokens")),
                     status_schema_version=server.get("status_schema_version", 1),
-                    request_log_schema_version=30,
+                    request_log_schema_version=lane["request_log_schema_version"] if lane else 30,
                     session_checkpoints={
                         **profile["runtime"].get("session_checkpoints", {}),
                         "store_mount": server["checkpoint_mount_target"],
@@ -632,6 +671,22 @@ def main() -> int:
                         "seccomp_sha256": server["checkpoint_seccomp_sha256"],
                         "require_origin_auth": "--session-checkpoint-require-origin-auth" in server["arguments"],
                     })
+                if lane is not None:
+                    runtime = profile["runtime"]
+                    runtime.update({key: manifest["runtime_identity"][key] for key in
+                                    ("maximum_context_tokens", "maximum_concurrency", "kv_dtype")})
+                    runtime.update(maximum_output_tokens=lane["maximum_output_tokens"],
+                                   minimum_disk_gib=lane["minimum_disk_gib"])
+                if args.lifecycle_sha256:
+                    profile["lifecycle"].update(
+                        script_url=f"https://raw.githubusercontent.com/alphastorm/ninfer/{args.source_commit}/tools/lifecycle/ninfer_container.py",
+                        script_sha256=args.lifecycle_sha256)
+            if args.lifecycle_sha256:
+                compatibility["composition"]["ninfer_lifecycle_source_commit"] = args.source_commit
+            if lane is not None:
+                for contract in compatibility.get("runtime_contracts", []):
+                    if contract["lane"].startswith("RTX 5090 "):
+                        contract["request_log_schema_version"] = lane["request_log_schema_version"]
         dump(compat_path, compatibility)
 
     qual_path = dst_dir / "qualification.json"
@@ -642,6 +697,8 @@ def main() -> int:
     qualification["observed_gates"] = {}
     qualification.pop("receipt_audit", None)
     identity = qualification["runtime_identity"]
+    if lane is not None:
+        identity.update(manifest["runtime_identity"])
     identity.update({
         "upstream_commit": ninfer["upstream_commit"],
         "model_artifact_sha256": model["artifact_sha256"],
@@ -657,6 +714,11 @@ def main() -> int:
     behavioral = composition["behavioral_qualification"]
     behavioral["source_commit"] = args.source_commit
     behavioral["server_binary_sha256"] = args.binary_sha
+    if lane_bytes is not None:
+        behavioral["lane_template"] = {"repository_path": f"releases/{args.release}/{LANE_TEMPLATE}",
+                                       "sha256": hashlib.sha256(lane_bytes).hexdigest()}
+    else:
+        behavioral.pop("lane_template", None)
     packaging = composition["local_release_packaging"]
     packaging.update({
         "release_source_commit": args.source_commit,
@@ -698,6 +760,8 @@ def main() -> int:
         for field in ("anonymous_pull_verified", "anonymous_assets_verified", "checksums_verified",
                       "build_route_note", "anonymous_pull_evidence_source", "publication_receipt"):
             packaging.pop(field, None)
+    if model_comparison_pending:
+        qualification["status"] = "pending"
     dump(qual_path, qualification)
     if manifest["components"]["omp"].get("distribution_kind") == "upstream-release":
         compatibility = load(compat_path)

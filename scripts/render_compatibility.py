@@ -48,10 +48,10 @@ HISTORICAL_RUNTIME_VARIANT_PACKAGE_NAME_RES = {
 }
 RUNTIME_COMPONENT_TAG_RES = {
     component: re.compile(
-        rf"^v[0-9]+\.[0-9]+\.[0-9]+-qwen38-{gpu}-beta\.[1-9][0-9]*$")
-    for component, gpu in (("rtx5090-container", "5090"),
-                           ("rtx3090-windows-native", "3090"),
-                           ("rtx4090-windows-native", "4090"))
+        rf"^v[0-9]+\.[0-9]+\.[0-9]+-{family}-{gpu}-beta\.[1-9][0-9]*$")
+    for component, gpu, family in (("rtx5090-container", "5090", "qwen(?:38|4)"),
+                                   ("rtx3090-windows-native", "3090", "qwen38"),
+                                   ("rtx4090-windows-native", "4090", "qwen38"))
 }
 RUNTIME_VARIANT_PACKAGE_SHAPES = {
     component: re.compile(

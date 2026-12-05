@@ -1082,6 +1082,26 @@ UPSTREAM_CONFIGURATION_NESTED_KEYS = {
 }
 
 
+SCHEMA34_INCLUDED = {
+    **UPSTREAM_CONFIGURATION_INCLUDED,
+    "engine": (UPSTREAM_CONFIGURATION_INCLUDED["engine"]
+               - {"kv_capacity", "kv_capacity_mode", "kv_capacity_page_groups", "kv_capacity_max_page_groups"}
+               | {"context_capacity_mode", "context_token_capacity_estimate", "context_pools",
+                  "swa_kv_cache", "linear_state_dtype", "speculative_length_policy", "fp32_head_logits"}),
+    "artifact": UPSTREAM_CONFIGURATION_INCLUDED["artifact"] | {"effective_weights"},
+    "sampling_defaults": UPSTREAM_CONFIGURATION_INCLUDED["sampling_defaults"] - {"greedy"},
+}
+SCHEMA34_EXCLUDED = {
+    **UPSTREAM_CONFIGURATION_EXCLUDED,
+    "artifact": UPSTREAM_CONFIGURATION_EXCLUDED["artifact"] - {"peak_staging_bytes"} | {"max_rank_staging_bytes"},
+}
+SCHEMA34_NESTED_KEYS = {
+    **UPSTREAM_CONFIGURATION_NESTED_KEYS,
+    ("engine", "context_cache"): {"enabled", "host_capacity_bytes"},
+    ("artifact", "effective_weights"): {"converted_device_bytes", "host_mapped_bytes"},
+}
+
+
 def request_log_schema(start: Mapping[str, Any]) -> int:
     if (
         start.get("artifact_type") != "ninfer_serve_request_log"
@@ -1089,7 +1109,7 @@ def request_log_schema(start: Mapping[str, Any]) -> int:
     ):
         raise AblationError("configuration requires a request-log server_start record, not status")
     version = start.get("schema_version")
-    if type(version) is not int or version not in {17, 27, 28, 29, 30}:
+    if type(version) is not int or version not in {17, 27, 28, 29, 30, 34}:
         raise AblationError("server_start has an unsupported request-log schema_version")
     return version
 
@@ -1107,6 +1127,9 @@ def safe_configuration_section(
         UPSTREAM_CONFIGURATION_REQUIRED[section] if upstream
         else SAFE_CONFIGURATION_REQUIRED[section]
     )
+    if schema_version == 34:
+        included, excluded = SCHEMA34_INCLUDED, SCHEMA34_EXCLUDED
+        required = included[section] | excluded[section]
     # The pre-port upstream records have no provenance block or keep-warm option.
     # Classification must not invent either; qualification binds real identities separately.
     if upstream and schema_version < 30 and section == "engine":
@@ -1128,6 +1151,14 @@ def safe_configuration_section(
     if nulls:
         raise AblationError(f"server_start {section} has null configuration fields: {nulls}")
     nested_keys = UPSTREAM_CONFIGURATION_NESTED_KEYS if upstream else CONFIGURATION_NESTED_KEYS
+    if schema_version == 34:
+        nested_keys = SCHEMA34_NESTED_KEYS
+        if section == "engine":
+            pools = result["context_pools"]
+            if not isinstance(pools, list) or not pools or any(
+                    not isinstance(pool, dict) or set(pool) != {"rank", "domain", "capacity_bytes", "block_bytes"}
+                    for pool in pools):
+                raise AblationError("server_start engine.context_pools must describe the rank and byte budgets")
     for (parent, field), keys in nested_keys.items():
         if parent != section or field not in result:
             continue
@@ -1145,7 +1176,7 @@ def safe_configuration_section(
                 raise AblationError(
                     f"server_start {section}.{field} omitted required fields: {missing}"
                 )
-        if field != "server_overrides" and any(item is None for item in value.values()):
+        if field not in ("server_overrides", "effective_weights") and any(item is None for item in value.values()):
             raise AblationError(f"server_start {section}.{field} has null configuration fields")
     return result
 
@@ -1155,8 +1186,17 @@ def safe_configuration(start: Mapping[str, Any]) -> dict[str, Any]:
     return {
         section: safe_configuration_section(start, section, schema_version)
         for section in ("server", "identity", "artifact", "engine", "sampling_defaults")
-        if section != "identity" or schema_version == 30 or "identity" in start
+        if section != "identity" or schema_version >= 30 or "identity" in start
     }
+
+
+def greedy_sampling(start: Mapping[str, Any]) -> bool:
+    sampling = start["sampling_defaults"]
+    if request_log_schema(start) == 34:
+        overrides = sampling.get("server_overrides")
+        temperature = overrides.get("temperature") if isinstance(overrides, dict) else None
+        return type(temperature) in (int, float) and temperature == 0
+    return sampling.get("greedy") is True
 
 
 def summarize_arm(
@@ -1283,7 +1323,7 @@ def summarize_arm(
             "patch_stack_sha": (identity.get("patch_stack_sha"), source_commit),
             "public_model_id": (server.get("public_model_id"), model),
         }
-        if request_log_schema(start) == 30:
+        if request_log_schema(start) >= 30:
             checks["weights_id"] = (identity.get("weights_id"), model_sha)
         for label, (actual, expected) in checks.items():
             if actual != expected:
@@ -1300,7 +1340,7 @@ def summarize_arm(
             raise AblationError("MTP arm did not use the optimized proposal head")
         if engine.get("prefix_reuse") is not True:
             raise AblationError("agent corpus requires prefix reuse")
-        if sampling.get("greedy") is not True:
+        if not greedy_sampling(start):
             raise AblationError("agent corpus requires greedy server sampling")
         current_configuration = safe_configuration(start)
         if configuration is None:

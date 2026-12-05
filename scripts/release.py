@@ -41,15 +41,16 @@ ROUTES = ("rtx5090-container-host", "rtx5090-macos-client", "rtx5090-windows-cli
           "rtx4090-native", "rtx3090-native")
 PATH_INPUTS = ("stage_input", "notes", "client_component", "runtime_publication",
                "runtime_artifacts", "runtime_build_identity", "runtime_rc", "runtime_base",
-               "window_root", "reviews", "values")
+               "model_change", "window_root", "reviews", "values")
 MAPPED_INPUTS = ("bundles", "lane_receipts", "assets", "native_publications")
 STAGE_VALUE_OPTIONS = {
     "release_tag", "source_tag", "source_commit", "binary_sha", "archive_sha",
     "source_archive_sha", "source_archive", "checksums", "sbom_sha", "image_digest",
     "runtime_receipt_release", "archive_name", "profile_from", "config_sha", "upstream_commit",
-    "model_revision", "model_sha256", "model_bytes", "profile_template_dir",
+    "model_revision", "model_sha256", "model_bytes", "profile_template_dir", "lane_template",
+    "lifecycle_sha256",
 }
-STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir"}
+STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir", "lane_template"}
 
 
 class ReleaseError(ValueError):
@@ -204,10 +205,10 @@ class ReleaseDriver:
         private = self.state["private"]
         handoff = getattr(options, "runtime_handoff", None)
         raw_runtime = any(getattr(options, name, None) is not None
-                          for name in ("stage_input", "lane_receipts", "runtime_publication"))
+                          for name in ("stage_input", "lane_receipts", "runtime_publication", "model_change"))
         if handoff is not None and raw_runtime:
             raise ReleaseError("--runtime-handoff cannot be combined with --stage-input, "
-                               "--lane-receipt or --runtime-publication")
+                               "--lane-receipt, --runtime-publication or --model-change")
         expanded = self._runtime_handoff_inputs(Path(handoff)) if handoff is not None else None
         if handoff is None and raw_runtime:
             private.pop("runtime_handoff", None)
@@ -228,6 +229,7 @@ class ReleaseDriver:
                     parsed[key] = str(Path(value).resolve())
                 private[name] = parsed
         if expanded is not None:
+            private.pop("model_change", None)
             private.update(expanded)
         for name in ("as_of", "measurement_prefix"):
             value = getattr(options, name, None)
@@ -247,6 +249,8 @@ class ReleaseDriver:
                 raise ReleaseError("--as-of must be an ISO calendar date") from error
 
     def _runtime_handoff_inputs(self, directory: Path) -> dict[str, Any]:
+        from verify_release import MODEL_CHANGE_FILES
+
         runtime = next(row for row in self.plan["components"] if row["id"] == COMPONENT_IDS[0])
         if runtime["disposition"] != "recut":
             raise ReleaseError("--runtime-handoff requires a re-cut rtx5090-container")
@@ -315,9 +319,15 @@ class ReleaseDriver:
             name = stage_input[field]
             if not isinstance(name, str) or name not in files:
                 raise ReleaseError(f"runtime handoff stage-input {field} must name a file in handoff.json")
-        return {"runtime_handoff": str(directory), "stage_input": selected["--stage-input"],
-                "lane_receipts": {"rtx5090": selected["--lane-receipt"]},
-                "runtime_publication": selected["--runtime-publication"]}
+        expanded = {"runtime_handoff": str(directory), "stage_input": selected["--stage-input"],
+                    "lane_receipts": {"rtx5090": selected["--lane-receipt"]},
+                    "runtime_publication": selected["--runtime-publication"]}
+        comparison = set(MODEL_CHANGE_FILES.values())
+        if comparison & files.keys():
+            if not comparison <= files.keys():
+                raise ReleaseError("model-change handoff must bind the comparison plan, custody and card")
+            expanded["model_change"] = str(directory)
+        return expanded
 
     @property
     def prefix(self) -> str:
@@ -341,6 +351,9 @@ class ReleaseDriver:
         return path
 
     def declared(self, group: str, path: str) -> bool:
+        if group == "lane-pin" and path in ("examples/manual-tunnel/models.fragment.yml",
+                                            "examples/windows-docker-local/models.fragment.yml"):
+            return True
         if group == "guide":
             return path == "docs/QUICKSTART.md"
         if path.startswith(f"releases/{self.release}/"):
@@ -610,6 +623,8 @@ class ReleaseDriver:
         return values
 
     def validate_stage_inputs(self) -> None:
+        from verify_release import MODEL_CHANGE_PLAN_ID
+
         private = self.state["private"]
         if "runtime_handoff" in private:
             expected_inputs = self._runtime_handoff_inputs(Path(private["runtime_handoff"]))
@@ -634,8 +649,14 @@ class ReleaseDriver:
                 self.private_path(name)
             if "rtx5090" not in private.get("lane_receipts", {}):
                 raise ReleaseError("re-cut rtx5090-container requires --lane-receipt rtx5090=PATH")
+            if "-qwen4-5090-" in runtime["release_tag"]:
+                previous = read_json(self.plan_path.parent.parent / self.plan["predecessor"] / "manifest.json")
+                if (previous["runtime_identity"]["public_model_id"] != "q4-ninfer"
+                        or any(row["id"] == MODEL_CHANGE_PLAN_ID for row in self.plan["decisions"])):
+                    self.private_path("model_change")
         elif any(name in private for name in (
-                "runtime_publication", "runtime_artifacts", "runtime_build_identity", "runtime_rc", "runtime_base")):
+                "runtime_publication", "runtime_artifacts", "runtime_build_identity", "runtime_rc", "runtime_base",
+                "model_change")):
             raise ReleaseError("carried rtx5090-container refuses runtime publication/evidence inputs")
         if set(private.get("lane_receipts", {})) - {"rtx5090"}:
             raise ReleaseError("--lane-receipt accepts only rtx5090; native receipts belong in bundles")
@@ -702,8 +723,11 @@ class ReleaseDriver:
             aggregate += ["--bundle", f"{lane}={path}"]
         for role, path in sorted(self.state["private"].get("assets", {}).items()):
             aggregate += ["--asset", f"{role}={path}"]
+        model_change = (["--model-change", str(self.private_path("model_change"))]
+                        if "model_change" in self.state["private"] else [])
         try:
-            admitted = json.loads(self.tool("aggregate_qualification.py", "admit", *aggregate, capture=True))
+            admitted = json.loads(self.tool("aggregate_qualification.py", "admit", *aggregate,
+                                            *model_change, capture=True))
         except ValueError as error:
             raise ReleaseError("aggregate_qualification.py admit did not emit one JSON object") from error
         if (not isinstance(admitted, dict) or set(admitted) != {"schema", "lanes"}
@@ -1232,7 +1256,7 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT) -> int:
             command.add_argument("--measurement-prefix")
             if name == "candidate":
                 command.add_argument("--runtime-handoff", type=Path,
-                                     help="verify a closed runtime handoff and expand its three inputs")
+                                     help="verify a closed runtime handoff and expand its release inputs")
         if name == "publish":
             command.add_argument("--preflight", action="store_true", required=True)
             command.add_argument("--pr", type=int, required=True)

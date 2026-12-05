@@ -55,6 +55,24 @@ class ComponentTagShapeTests(unittest.TestCase):
                 self.assertTrue(any("rebound" in error for error in self.errors()))
                 component[field] = old
 
+    def test_qwen4_tag_is_only_a_container_tag(self):
+        for lane, regex in VERIFY.RUNTIME_COMPONENT_TAG_RES.items():
+            gpu = lane.split("-")[0][3:]
+            tag = f"v1.0.0-qwen4-{gpu}-beta.1"
+            with self.subTest(lane=lane):
+                self.assertEqual(bool(regex.fullmatch(tag)), lane == "rtx5090-container")
+
+    def test_model_artifact_name_is_bound_to_its_component_family(self):
+        model = self.manifest["components"]["model"]
+        template = VERIFY.load_json(ROOT / "profiles/rtx5090/qwen4.json")["model"]
+        q4 = dict(template, artifact_url=f"{template['repository']}/resolve/{template['revision']}/{template['artifact_name']}")
+        for family, artifact, accepted in (("qwen4", q4, True), ("qwen38", q4, False),
+                                           ("qwen4", model, False)):
+            with self.subTest(family=family, name=artifact["artifact_name"]):
+                errors = []
+                VERIFY.validate_model_component(artifact, "model", errors, family=family)
+                self.assertEqual(errors == [], accepted, errors)
+
     def test_primary_downloads_bind_the_component_or_derived_source_tag(self):
         ninfer = self.manifest["components"]["ninfer"]
         for field in ("sbom_url", "source_archive_url"):

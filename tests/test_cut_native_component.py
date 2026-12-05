@@ -444,7 +444,6 @@ class NativeCutterTests(unittest.TestCase):
 @unittest.skipIf(os.name == "nt", "POSIX shell and fake-executable fixture")
 class RuntimeCutterTests(unittest.TestCase):
     VERSION = "v0.7.0"
-    NAME = f"ninfer-qwen38-rtx5090-{VERSION}-linux-x86_64-cuda13.1"
     BASE_IMAGE = "ghcr.io/alphastorm/ninfer@sha256:" + "d" * 64
 
     def setUp(self) -> None:
@@ -485,20 +484,24 @@ class RuntimeCutterTests(unittest.TestCase):
                     "GH_RELEASES": str(self.releases), "NINFER_RUNTIME_DIR": str(self.runtime)}
         self.assets = self.root / "assets"
         self.assets.mkdir()
-        identity = json.dumps({"artifact_type": "ninfer_release_build_identity", "schema_version": 1,
-                               "patch_stack_sha": self.commit, "release_version": self.VERSION,
-                               "source_dirty": False}).encode()
-        member = tarfile.TarInfo(f"{self.NAME}/build-identity.json")
-        member.size = len(identity)
-        with tarfile.open(self.assets / f"{self.NAME}.tar.gz", "w:gz") as archive:
-            archive.addfile(member, io.BytesIO(identity))
-        (self.assets / f"{self.NAME}.spdx.json").write_text("{}\n")
-        (self.assets / f"{self.NAME}.SHA256SUMS").write_text("".join(
-            f"{digest((self.assets / name).read_bytes())}  {name}\n"
-            for name in (f"{self.NAME}.tar.gz", f"{self.NAME}.spdx.json")))
         (self.assets / f"runtime-source-{self.commit[:8]}.tar.gz").write_bytes(subprocess.run(
             [self.git, "-C", str(self.runtime), "archive", "--format=tar.gz", self.commit],
             check=True, capture_output=True).stdout)
+
+    def assets_for(self, family: str) -> str:
+        name = f"ninfer-{family}-rtx5090-{self.VERSION}-linux-x86_64-cuda13.1"
+        identity = json.dumps({"artifact_type": "ninfer_release_build_identity", "schema_version": 1,
+                               "patch_stack_sha": self.commit, "release_version": self.VERSION,
+                               "source_dirty": False}).encode()
+        member = tarfile.TarInfo(f"{name}/build-identity.json")
+        member.size = len(identity)
+        with tarfile.open(self.assets / f"{name}.tar.gz", "w:gz") as archive:
+            archive.addfile(member, io.BytesIO(identity))
+        (self.assets / f"{name}.spdx.json").write_text("{}\n")
+        (self.assets / f"{name}.SHA256SUMS").write_text("".join(
+            f"{digest((self.assets / asset).read_bytes())}  {asset}\n"
+            for asset in (f"{name}.tar.gz", f"{name}.spdx.json")))
+        return name
 
     def git_run(self, *args: str) -> str:
         return subprocess.run([self.git, "-C", str(self.runtime), *args], check=True,
@@ -526,15 +529,16 @@ class RuntimeCutterTests(unittest.TestCase):
                 "created_at": "2026-10-25T08:56:43Z", "secret_free": True, **(receipt or {})}, indent=2) + "\n")
         return name
 
-    def command(self, release: str, *extra: str) -> list[str]:
+    def command(self, release: str, *extra: str, family: str = "qwen38") -> list[str]:
+        name = self.assets_for(family)
         return ["bash", str(RUNTIME_CUTTER), "--version", self.VERSION, "--commit", self.commit,
                 "--assets", str(self.assets),
-                "--archive-sha", digest((self.assets / f"{self.NAME}.tar.gz").read_bytes()),
-                "--sbom-sha", digest((self.assets / f"{self.NAME}.spdx.json").read_bytes()),
+                "--archive-sha", digest((self.assets / f"{name}.tar.gz").read_bytes()),
+                "--sbom-sha", digest((self.assets / f"{name}.spdx.json").read_bytes()),
                 "--source-archive-sha",
                 digest((self.assets / f"runtime-source-{self.commit[:8]}.tar.gz").read_bytes()),
                 "--base-image", self.BASE_IMAGE, "--runtime-base-receipt-release", release,
-                "--beta", "4", *extra]
+                "--beta", "4", *(["--family", family] if family != "qwen38" else []), *extra]
 
     def run_cut(self, command: list[str]) -> subprocess.CompletedProcess:
         return subprocess.run(command, env=self.env, cwd=self.root, capture_output=True, text=True)
@@ -560,6 +564,19 @@ class RuntimeCutterTests(unittest.TestCase):
             f"preflight ok: v0.7.0-qwen38-5090-beta.4 and v0.7.0-qwen38-5090-source.4 at {self.commit}; "
             f"archive {archive_sha}; base {self.BASE_IMAGE}; base receipt {self.release}\n"
             "dry run: no tag, release, or workflow run was created\n")
+        self.assert_no_public_effect()
+
+    def test_qwen4_dry_run_plans_dispatch_with_an_available_runtime_receipt_tag(self) -> None:
+        command = self.command(self.release, "--dry-run", family="qwen4")
+        result = self.run_cut(command)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        receipt = f"{self.VERSION}-qwen4-5090-runtime-beta.4"
+        self.assertRegex(result.stdout, rf"publish-runtime-image\.yml .*-f runtime_release_tag={receipt}")
+        self.assert_no_public_effect()
+        (self.releases / receipt).mkdir()
+        result = self.run_cut(command)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f"tag already exists: {receipt}", result.stderr)
         self.assert_no_public_effect()
 
     def test_unbound_runtime_base_is_refused_before_any_effect(self) -> None:

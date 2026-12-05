@@ -35,7 +35,7 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
-from release_profiles import stamp_profile
+from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, lane_runtime, stamp_profile
 from compose_native_qualification import (
     bidirectional_rollback,
     first_release_rollback,
@@ -112,7 +112,7 @@ MARKDOWN_REFERENCE_RE = re.compile(r'^\[[^]]+\]:\s+(\S+)', re.MULTILINE)
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # A NInfer component tag and an OMP client component tag, as they appear in public prose.
 COMPONENT_TAG_RE = re.compile(
-    r"\bv\d+\.\d+\.\d+-qwen38-[0-9a-z-]+\.\d+\b"
+    r"\bv\d+\.\d+\.\d+-qwen(?:38|4)-[0-9a-z-]+\.\d+\b"
     r"|\bomp-\d+\.\d+\.\d+-cross-platform-(?:preview|beta)-\d+\b"
 )
 
@@ -239,7 +239,7 @@ def effective_native_model(manifest: dict[str, Any]) -> dict[str, Any]:
     return model if isinstance(model, dict) else {}
 
 
-def validate_model_component(model: Any, label: str, errors: list[str]) -> None:
+def validate_model_component(model: Any, label: str, errors: list[str], *, family: str = "qwen38") -> None:
     require(isinstance(model, dict), f"{label} must be an object", errors)
     if not isinstance(model, dict):
         return
@@ -247,8 +247,8 @@ def validate_model_component(model: Any, label: str, errors: list[str]) -> None:
     require_https(model.get("repository"), f"{label}.repository", errors)
     require_git_sha(model.get("revision"), f"{label}.revision", errors)
     require_https(model.get("artifact_url"), f"{label}.artifact_url", errors)
-    require(model.get("artifact_name") == "qwen3_8_27b.ninfer",
-            f"{label}.artifact_name must be qwen3_8_27b.ninfer", errors)
+    require(family in FAMILY_ARTIFACTS and model.get("artifact_name") == FAMILY_ARTIFACTS[family],
+            f"{label}.artifact_name must be {FAMILY_ARTIFACTS.get(family, 'a supported model')}", errors)
     expected_url = (
         f"{model.get('repository')}/resolve/{model.get('revision')}/{model.get('artifact_name')}"
     )
@@ -1888,7 +1888,7 @@ def runtime_contract_lanes(manifest: dict[str, Any]) -> dict[str, str]:
     """Derive display labels without changing the manifest's component identities."""
     components = manifest.get("components", {})
     tag = components.get("ninfer", {}).get("release_tag", "")
-    match = re.fullmatch(r"v\d+\.\d+\.\d+-qwen38-5090-(beta\.\d+)", tag)
+    match = re.fullmatch(r"v\d+\.\d+\.\d+-qwen(?:38|4)-5090-(beta\.\d+)", tag)
     lanes = {"rtx5090-container": f"RTX 5090 {match[1]} container"} if match else {}
     for variant in components.get("ninfer_variants", []):
         match = re.fullmatch(r"(v\d+\.\d+\.\d+)-qwen38-(3090|4090)-(beta\.\d+)",
@@ -2167,6 +2167,75 @@ def argument_value(arguments: list[Any], flag: str) -> Any:
     except ValueError:
         return None
     return arguments[index + 1] if index + 1 < len(arguments) else None
+
+
+def lane_template_errors(lane: dict) -> list[str]:
+    """The release owns tuning; it cannot turn off the published contract or supply another
+    config, identity, credential, file input or positional model behind the launcher's back."""
+    if not isinstance(lane, dict):
+        return ["RTX 5090 template must be an object"]
+    errors: list[str] = []
+    floors = {"container_memory_mib": 28 * 1024, "minimum_runtime_memory_mib": 30 * 1024,
+              "minimum_disk_gib": 80}
+    unknown = lane.keys() - (floors.keys() | {
+        "arguments", "family", "model", "public_model_id", "display_name", "thinking_efforts",
+        "effort_map", "maximum_output_tokens", "status_schema_version", "request_log_schema_version",
+    })
+    require(not unknown, f"RTX 5090 template has unsupported fields (swap is not permitted): "
+            f"{', '.join(sorted(unknown))}", errors)
+    args = lane.get("arguments")
+    if not isinstance(args, list) or not all(isinstance(arg, str) and arg for arg in args):
+        return ["RTX 5090 template arguments must be a nonempty string array"]
+    required_flags = {"--vision", "--preserve-thinking", "--session-checkpoint-require-origin-auth",
+                      "--session-checkpoint-autosave", "--session-checkpoint-pressure-save"}
+    value_options = {"--max-context", "--context-capacity", "--host-cache-capacity", "--ple-placement",
+                     "--memory-headroom", "--prefill-chunk", "--kv-dtype", "--linear-state-dtype",
+                     "--max-concurrency", "--pending-timeout", "--spec", "--draft-tokens",
+                     "--proposal-head", "--session-checkpoint-quota-mib",
+                     "--session-checkpoint-staging-mib", "--gpu-keep-warm-ms"}
+    seen = set()
+    tokens = iter(args)
+    for flag in tokens:
+        if flag in seen or flag not in required_flags | value_options:
+            return [f"RTX 5090 template has a duplicate or unsupported tuning argument: {flag}"]
+        seen.add(flag)
+        if flag in value_options:
+            value = next(tokens, "")
+            if not value or value.startswith("-"):
+                return [f"RTX 5090 template {flag} needs a value"]
+    require(required_flags <= seen, "RTX 5090 template must retain vision, thinking history, origin auth and durable saves", errors)
+    for flag in ("--max-context", "--max-concurrency", "--draft-tokens", "--session-checkpoint-quota-mib",
+                 "--session-checkpoint-staging-mib"):
+        require(re.fullmatch(r"[1-9][0-9]*", argument_value(args, flag) or "") is not None,
+                f"RTX 5090 template requires positive {flag}", errors)
+    require(argument_value(args, "--spec") == "dflash2" and "--kv-dtype" in seen
+            and "--host-cache-capacity" in seen, "RTX 5090 template must bind backend, KV and host context", errors)
+    require(argument_value(args, "--ple-placement") == "host",
+            "Qwen4 requires explicit Host PLE placement; a Disk fallback is not qualified", errors)
+    require(lane.get("family") == "qwen4" and lane.get("public_model_id") == "q4-ninfer",
+            "RTX 5090 template must name qwen4 and q4-ninfer", errors)
+    component = lane.get("model")
+    if isinstance(component, dict):
+        url = f"{component.get('repository')}/resolve/{component.get('revision')}/{component.get('artifact_name')}"
+        validate_model_component({**component, "artifact_url": url}, "template.model", errors, family="qwen4")
+        require(component.get("repository") == "https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer",
+                "template.model must bind the Qwen4-35B-A3B repository", errors)
+    else:
+        errors.append("template.model must be a component")
+    require(lane.get("status_schema_version") == 2 and lane.get("request_log_schema_version") == 34,
+            "Qwen4 requires status schema 2 and request log schema 34", errors)
+    for key, minimum in {"maximum_output_tokens": 1, **floors}.items():
+        require(type(lane.get(key)) is int and lane[key] >= minimum,
+                f"RTX 5090 template requires {key} >= {minimum}", errors)
+    if all(type(lane.get(key)) is int for key in ("container_memory_mib", "minimum_runtime_memory_mib")):
+        require(lane["minimum_runtime_memory_mib"] - lane["container_memory_mib"] >= 2 * 1024,
+                "RTX 5090 host budget requires at least 2 GiB outside the container", errors)
+    require(lane.get("thinking_efforts") == ["minimal", "low", "high", "xhigh"]
+            and lane.get("effort_map") == {"minimal": "none"},
+            "Qwen4 template must expose off, low, high and xhigh", errors)
+    require(isinstance(lane.get("display_name"), str) and bool(lane["display_name"]),
+            "RTX 5090 template requires a model display name", errors)
+    return errors
 
 
 REQUIRED_TUNING_VALUES = (
@@ -2830,6 +2899,146 @@ def predecessor_native_variant(root: Path, release: str, variant_id: str) -> dic
                  if isinstance(row, dict) and row.get("id") == variant_id), None)
 
 
+MODEL_CHANGE_PLAN_ID = "rtx5090-model-change-plan"
+MODEL_CHANGE_FILES = {role: f"rtx5090-model-change-{role}.json" for role in ("plan", "custody", "card")}
+
+
+def requires_model_change(manifest: dict, previous: dict | None) -> bool:
+    def model_identity(subject: dict) -> tuple:
+        return (subject.get("runtime_identity", {}).get("public_model_id"),
+                subject["components"]["model"]["artifact_sha256"])
+
+    return ("-qwen4-5090-" in str(manifest["components"]["ninfer"].get("release_tag"))
+            and (previous is None or model_identity(manifest) != model_identity(previous)))
+
+
+def bound_model_change(root: Path, release: str, qualification: dict,
+                       read: Callable[[Path], bytes] = Path.read_bytes) -> dict[str, bytes]:
+    """Read the release-local proof by its exact path and byte pins."""
+    gates = qualification.get("observed_gates", {})
+    result = {}
+    for role, name in MODEL_CHANGE_FILES.items():
+        reference = f"releases/{release}/qualification/{name}"
+        edge = gates.get(f"rtx5090_model_change_{role}")
+        path = root / reference
+        if not (isinstance(edge, dict) and edge.get("repository_path") == reference
+                and path.resolve().is_relative_to(root.resolve()) and path.is_file()):
+            raise ValueError(f"RTX 5090 model-change requires a bound comparison plan, custody and card ({role} missing)")
+        data = read(path)
+        if hashlib.sha256(data).hexdigest() != edge.get("sha256"):
+            raise ValueError(f"RTX 5090 model-change {role} SHA-256 must match its bound file")
+        result[role] = data
+    return result
+
+
+def check_model_change(root: Path, manifest: dict, previous: dict, product_plan: dict,
+                       proof: dict[str, bytes], read: Callable[[Path], bytes] = Path.read_bytes) -> None:
+    """Match the producer's public card and seal to independent release authorities."""
+    from model_change_qualification import EXECUTOR, IDS, JOBS, ROLES, RULE, SCORERS, SUBSET, check, quality
+
+    def sha(role: str) -> str:
+        return hashlib.sha256(proof[role]).hexdigest()
+
+    def is_sha(value: Any) -> bool:
+        return isinstance(value, str) and SHA256_RE.fullmatch(value) is not None
+
+    def hashes(value: dict, keys) -> bool:
+        return value.keys() == keys and all(map(is_sha, value.values()))
+
+    def subject(document: dict) -> dict:
+        engine, model = (document["components"][kind] for kind in ("ninfer", "model"))
+        runtime = document["runtime_identity"]
+        profile = (root / "releases" / document["release"] / "profiles"
+                   / Path(document["product"]["profile"]).name)
+        check(profile.resolve().is_relative_to(root.resolve()), "deployment profile escapes the repository")
+        check(engine["oci_reference"].endswith("@" + engine["oci_manifest_digest"]),
+              "measured image must be the digest-pinned release image")
+        return {"model_id": runtime["public_model_id"], "model_artifact_sha256": model["artifact_sha256"],
+                "source_commit": engine["source_commit"], "binary_sha256": engine["server_binary_sha256"],
+                "config_sha256": runtime["configuration_sha256"], "image_reference": engine["oci_reference"],
+                "profile_sha256": hashlib.sha256(read(profile)).hexdigest()}
+
+    plan, custody, card = (json.loads(proof[role]) for role in MODEL_CHANGE_FILES)
+    check(isinstance(card, dict) and card.get("artifact_type") == "omp_ninfer_model_change_card"
+          and card.get("phase") == "release-qualification" and card.get("verdict") == "pass"
+          and card.get("comparison_passed") is True,
+          "RTX 5090 model-change requires a passing release-qualification card")
+    release, predecessor = manifest["release"], previous["release"]
+    plan_sha = sha("plan")
+    frozen = [row for row in product_plan["decisions"] if row.get("id") == MODEL_CHANGE_PLAN_ID]
+    check(product_plan["release"] == release and product_plan["predecessor"] == predecessor
+          and frozen == [{"id": MODEL_CHANGE_PLAN_ID, "kind": "scope", "sha256": plan_sha}],
+          "RTX 5090 model-change requires the frozen comparison plan digest in the product plan")
+    identities = {"schema_version": 1, "release": release, "predecessor_release": predecessor,
+                  "lane": "rtx5090", "phase": "release-qualification", "rule": RULE}
+    check(plan["mode"] == "model-change" and all(plan[key] == expected for key, expected in identities.items())
+          and plan["predecessor_manifest_sha256"] == hashlib.sha256(
+              read(root / "releases" / predecessor / "manifest.json")).hexdigest(),
+          "RTX 5090 model-change comparison plan differs from the release or ready predecessor")
+    subjects = {"incumbent": subject(previous), "candidate": subject(manifest)}
+    check(plan["subjects"] == card["subjects"] == subjects
+          and all(subjects["incumbent"][field] != subjects["candidate"][field]
+                  for field in ("model_id", "model_artifact_sha256")),
+          "RTX 5090 model-change model, image, binary or deployment profile differs from the release")
+    check(all(is_sha(plan[key]) for key in ("founder_decision_sha256", "hardware_id_sha256", "screen_inputs_sha256"))
+          and hashes(plan["prompts_sha256"], IDS.keys()) and hashes(plan["scorers_sha256"], SCORERS)
+          and hashes(plan["tools_sha256"], {"model_change_qualification.py", "quality_screen.py",
+                                           "redaction_screen.py", "speed_gate.py"}),
+          "RTX 5090 model-change comparison plan lacks the frozen decision, inputs or tooling")
+    check(all(card[key] == expected for key, expected in identities.items())
+          and all(card[key] == plan[key] for key in ("founder_decision_sha256", "hardware_id_sha256",
+                                                    "tools_sha256", "scorers_sha256", "prompts_sha256"))
+          and card["plan_sha256"] == plan_sha and card["executor"] == EXECUTOR,
+          "RTX 5090 model-change card differs from the frozen comparison plan")
+    captures = card["captures"]
+    capture_hashes = {"receipt_sha256", "server_sha256"}
+    check(captures.keys() == {job for job, _, _ in JOBS}, "RTX 5090 model-change requires all eight captures")
+    custody_captures = {}
+    memberships = {kind: quality.prompt_membership(ids) for kind, ids in IDS.items()}
+    for job, _, kind in JOBS:
+        capture = captures[job]
+        edges = {key: capture[key] for key in capture_hashes}
+        check(hashes(edges, capture_hashes)
+              and hashes(capture["files_sha256"], {"responses.jsonl", "scores.json", "manifest.json"})
+              and is_sha(capture["request_suite_sha256"]) and capture["prompt_membership"] == memberships[kind],
+              f"RTX 5090 model-change capture {job} has invalid hashes or prompt membership")
+        custody_captures[job] = {**edges, "hardware_id_sha256": plan["hardware_id_sha256"]}
+    check(card["custody_sha256"] == sha("custody")
+          and custody == {"schema_version": 1, "plan_sha256": plan_sha, "captures": custody_captures},
+          "RTX 5090 model-change independently recorded GPU custody differs from the captures")
+    check(card["new_secret_leaks"] == dict.fromkeys(("B_screen", "B_determinism", "B1", "B2"), {})
+          and card["within_arm_mismatches"] == dict.fromkeys(("A_determinism", "B_determinism", "A3", "B2"), []),
+          "RTX 5090 model-change has a new secret leak or a within-model determinism failure")
+    speed = card["speed"]
+    for rows, expected_keys in (
+        (card["quality"]["primary"], quality.PREREGISTRATION["primary"].keys()),
+        (card["protected_categories"], {"regression-contract", "structured-output", "tool-evaluable", "redaction-control"}),
+        (speed["ttft_ms_by_case"], set(ROLES)),
+        ({"wall": speed["wall"]}, {"wall"}),
+    ):
+        check(rows.keys() == expected_keys and all(
+            row["status"] in ("pass", "fail") and isinstance(row["disposition"], str) and row["disposition"].strip()
+            for row in rows.values()), "RTX 5090 model-change requires all reporting rows and their written dispositions")
+    check(is_sha(card["measurement_sha256"]), "RTX 5090 model-change card lacks its measurement digest")
+    seal, candidate = card.get("candidate_seal"), subjects["candidate"]
+    check(isinstance(seal, dict) and seal.get("sealed") is True and seal.get("determinism_mismatches") == []
+          and seal.get("plan_sha256") == plan_sha
+          and seal.get("model_sha256") == candidate["model_artifact_sha256"]
+          and all(seal.get(key) == candidate[key] for key in ("binary_sha256", "profile_sha256", "image_reference"))
+          and seal.get("quality_tool_sha256") == plan["tools_sha256"]["quality_screen.py"]
+          and seal.get("scorers_sha256") == plan["scorers_sha256"]
+          and hashes(seal.get("outputs_sha256", {}), set(SUBSET) | set(ROLES)),
+          "RTX 5090 model-change requires a candidate seal matching the measured release")
+    for kind in ("screen", "determinism"):
+        expected = {**captures[f"B_{kind}"], "passed": True, "complete": True, "errors": 0,
+                    "reasoning": EXECUTOR["reasoning_level"], "temperature": EXECUTOR["sampling"]["temperature"],
+                    "release_profile_sha256": candidate["profile_sha256"],
+                    "runtime_identity": {key: candidate[key] for key in ("binary_sha256", "model_artifact_sha256")}}
+        check(seal.get(kind + "_identity") == expected
+              and seal.get(kind + "_prompts_sha256") == plan["prompts_sha256"][kind],
+              f"RTX 5090 model-change seal differs from the candidate {kind} capture")
+
+
 def validate_release_identity_snapshots(
     root: Path, release: str, manifest: dict[str, Any], errors: list[str],
 ) -> None:
@@ -3441,7 +3650,7 @@ def validate_native_quality(root: Path, release: str, variant: dict[str, Any], e
 
 
 def validate_server_arguments(
-    profile: dict[str, Any], label: str, errors: list[str]
+    profile: dict[str, Any], label: str, errors: list[str], lane: dict | None = None
 ) -> None:
     transport = profile.get("transport", {})
     model = profile.get("model", {})
@@ -3468,13 +3677,25 @@ def validate_server_arguments(
                 f"{label}: cannot derive {flag} from structured profile fields", errors)
         require(arguments.count(flag) == 1 and argument_value(arguments, flag) == expected,
                 f"{label}: {flag} must occur once and equal {expected}", errors)
-    for flag in REQUIRED_TUNING_VALUES:
-        value = argument_value(arguments, flag)
-        require(arguments.count(flag) == 1 and isinstance(value, str) and bool(value),
-                f"{label}: {flag} must occur once with a non-empty value", errors)
-    for flag in REQUIRED_SERVER_FLAGS:
-        require(arguments.count(flag) == 1, f"{label}: must include {flag} exactly once", errors)
-    if server.get("status_schema_version") == 2:
+    if lane is not None:
+        require(tuning_arguments(arguments) == lane.get("arguments"),
+                f"{label}: tuning arguments must equal the release-local RTX 5090 template", errors)
+        require(all(profile.get("runtime_host", {}).get(key) == lane.get(key) for key in
+                    ("minimum_runtime_memory_mib", "container_memory_mib", "minimum_disk_gib"))
+                and profile.get("runtime_host", {}).get("minimum_free_memory_mib") == lane.get("container_memory_mib")
+                and server.get("status_schema_version") == lane.get("status_schema_version"),
+                f"{label}: runtime floors and status schema must match the release-local template", errors)
+        require(all(provider.get(key) == lane.get(key) for key in
+                    ("thinking_efforts", "effort_map", "maximum_output_tokens")),
+                f"{label}: provider reasoning and output bounds must match the release-local template", errors)
+    else:
+        for flag in REQUIRED_TUNING_VALUES:
+            value = argument_value(arguments, flag)
+            require(arguments.count(flag) == 1 and isinstance(value, str) and bool(value),
+                    f"{label}: {flag} must occur once with a non-empty value", errors)
+        for flag in REQUIRED_SERVER_FLAGS:
+            require(arguments.count(flag) == 1, f"{label}: must include {flag} exactly once", errors)
+    if lane is None and server.get("status_schema_version") == 2:
         require(argument_value(arguments, "--host-context-mib") == "20867.734375",
                 f"{label}: unified Host budget must preserve 21881405440 bytes", errors)
         for flag in ("--host-state-slots", "--host-kv-mib", "--max-private-continuations"):
@@ -3549,6 +3770,7 @@ def validate_profile_contract(
     errors: list[str],
     upstream_client: bool = False,
     per_model_stateful: bool = False,
+    lane: dict | None = None,
 ) -> None:
     require(profile.get("schema_version") == 1, f"{label}: schema_version must be 1", errors)
     require(profile.get("release") == release, f"{label}: release must match the manifest", errors)
@@ -3589,7 +3811,7 @@ def validate_profile_contract(
     require(isinstance(server.get("checkpoint_seccomp_sha256"), str)
             and SHA256_RE.fullmatch(server.get("checkpoint_seccomp_sha256") or "") is not None,
             f"{label}: checkpoint_seccomp_sha256 must be a SHA-256", errors)
-    validate_server_arguments(profile, label, errors)
+    validate_server_arguments(profile, label, errors, lane)
 
     omp_provider = profile.get("omp_provider", {})
     require(omp_provider.get("api") == "openai-responses",
@@ -4085,9 +4307,49 @@ def validate(
     model = components.get("model", {})
     runtime = manifest.get("runtime_identity", {})
     manifest_qualification = manifest.get("qualification", {})
-    validate_model_component(model, "components.model", errors)
+    family = "qwen4" if "-qwen4-5090-" in str(ninfer.get("release_tag")) else "qwen38"
+    validate_model_component(model, "components.model", errors, family=family)
     if not isinstance(model, dict):
         model = {}
+    lane = None
+    runtime_shape = {}
+    model_change_pending = False
+    if family == "qwen4":
+        template_path = manifest_path.parent / LANE_TEMPLATE
+        if template_path.is_file():
+            lane = load_json(template_path)
+            template_errors = lane_template_errors(lane)
+            errors.extend(template_errors)
+            if not template_errors:
+                runtime_shape = lane_runtime(lane)
+                require(all(runtime.get(key) == value for key, value in runtime_shape.items()),
+                        "runtime_identity must match the release-local RTX 5090 tuning", errors)
+            require(lane.get("model") == {k: v for k, v in model.items() if k != "artifact_url"}
+                    and lane.get("public_model_id") == runtime.get("public_model_id"),
+                    "RTX 5090 template must bind the manifest model and public ID", errors)
+            template_edge = qualification.get("composition", {}).get("behavioral_qualification", {}).get("lane_template")
+            require(isinstance(template_edge, dict)
+                    and template_edge.get("repository_path") == f"releases/{selected_release}/{LANE_TEMPLATE}",
+                    "RTX 5090 template must have a release-local qualification binding", errors)
+        else:
+            errors.append("Qwen4 requires a release-local RTX 5090 template")
+        require(not components.get("ninfer_variants") or "native_model" in components,
+                "Qwen4 container must bind a separate Qwen3.8 model for native lanes", errors)
+        previous = predecessor_manifest(root, selected_release)
+        if requires_model_change(manifest, previous):
+            model_change_pending = (pending_allowed and manifest_qualification.get("runtime_release_eligible") is False
+                                    and qualification.get("status") == "pending")
+            proof_present = any(f"rtx5090_model_change_{role}" in qualification.get("observed_gates", {})
+                                for role in MODEL_CHANGE_FILES)
+            if not model_change_pending or proof_present:
+                try:
+                    if previous is None:
+                        raise ValueError("RTX 5090 model-change requires a ready predecessor")
+                    proof = bound_model_change(root, selected_release, qualification)
+                    plan = load_json(manifest_path.parent / "plan.json")
+                    check_model_change(root, manifest, previous, plan, proof)
+                except (ContractError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                    errors.append(f"RTX 5090 model-change admission: {error}")
     if "native_model" in components:
         validate_model_component(components["native_model"], "components.native_model", errors)
         require(components["native_model"] != model,
@@ -4113,7 +4375,7 @@ def validate(
     validate_profile_contract(profile, "profile", release, model,
                               runtime.get("public_model_id"),
                               runtime.get("deployment_profile"), errors, upstream_omp,
-                              per_model_stateful=per_model_stateful)
+                              per_model_stateful=per_model_stateful, lane=lane)
     profiles: list[tuple[str, dict[str, Any]]] = [("profile", profile)]
 
     profiles_dir = manifest_path.parent / "profiles" if draft_posture else root / "profiles"
@@ -4134,7 +4396,7 @@ def validate(
             validate_profile_contract(extra_profile, f"profiles/{extra_path.name}", release,
                                       model, runtime.get("public_model_id"),
                                       runtime.get("deployment_profile"), errors, upstream_omp,
-                                      per_model_stateful=per_model_stateful)
+                                      per_model_stateful=per_model_stateful, lane=lane)
             profiles.append((f"profiles/{extra_path.name}", extra_profile))
 
     release_compatibility_path = manifest_path.parent / "compatibility.json"
@@ -4155,6 +4417,16 @@ def validate(
         errors.append(f"compatibility.json: {error}")
 
     validate_client_components(root, selected_release, omp, compatibility, errors)
+    if runtime_shape:
+        expected = {key: value for key, value in runtime_shape.items()
+                    if key not in ("public_model_id", "require_origin_auth")}
+        expected.update({key: lane[key] for key in
+                         ("maximum_output_tokens", "minimum_disk_gib", "status_schema_version", "request_log_schema_version")})
+        for row in compatibility.get("profiles", []):
+            values = row.get("runtime") or {}
+            require(all(values.get(key) == value for key, value in expected.items())
+                    and values.get("session_checkpoints", {}).get("require_origin_auth") is True,
+                    f"compatibility {row['id']} must match the release-local RTX 5090 tuning and schemas", errors)
     validate_receipt_audit(root, selected_release, errors)
 
     # Root archives bind their platform distribution, not the manifest's primary Windows asset.
@@ -4486,7 +4758,7 @@ def validate(
             "qualification and manifest configuration hashes must match", errors)
     require(qualification_pending or qualification.get("release") == release,
             "qualification release must match manifest", errors)
-    require(qualification_pending or qualification.get("status") == "runtime-release-eligible",
+    require(qualification_pending or model_change_pending or qualification.get("status") == "runtime-release-eligible",
             "qualification must record runtime-release-eligible", errors)
     require(qualification_pending or qualification.get("publication_authorized") is False,
             "checked-in qualification must not grant publication authority", errors)
