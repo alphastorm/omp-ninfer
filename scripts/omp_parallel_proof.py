@@ -2,9 +2,8 @@
 """Measure an unmodified upstream OMP client with one or two requests in flight on one NInfer lane.
 
 --home is a seed, never modified. Only models.yml, config.yml and the named key file
-are copied into a disposable HOME. Two session HOMEs share their entire .omp root
-via symlinks: OMP's provider leases live in .omp/run/provider-inflight, NOT in the
-agent directory. Their work and session directories remain separate. The imported
+are copied into one disposable HOME. Both clients use that same path for shared
+provider limits; their work and session directories remain separate. The imported
 stock_omp_session_proof.Omp driver enables RPC and chooses stateful chaining by client version:
 per-model compat for 18.8.x and later, PI_OPENAI_STATEFUL=1 for historical 18.4.x clients.
 
@@ -72,20 +71,18 @@ from copy import deepcopy
 import hashlib
 import json
 import math
-import os
 from pathlib import Path
 import random
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stock_omp_session_proof import Omp  # noqa: E402
-from omp_client_environment import client_environment, stateful_environment  # noqa: E402
+from omp_client_environment import client_environment, stateful_environment, temporary_client_home  # noqa: E402
 
 CODE = re.compile(r"(?<![\w-])(?:ALPHA|BETA)-CODE=\d{6}(?![\w-])")
 DELIVERY_CODE = re.compile(
@@ -206,37 +203,19 @@ def analyze_requests(records, window_start, window_end, model):
             "intervals_unix_seconds": [[start, end] for start, end in sorted(intervals)]}
 
 
-@contextmanager
-def isolated_environment():
-    # Omp intentionally inherits its caller's environment. Do not inherit an OMP
-    # profile, agent directory, or XDG state directory from the operator's session.
-    saved = {key: value for key, value in os.environ.items()
-             if key.startswith(("PI_", "OMP_", "XDG_"))}
-    try:
-        for key in saved:
-            os.environ.pop(key)
-        yield
-    finally:
-        for key in list(os.environ):
-            if key.startswith(("PI_", "OMP_", "XDG_")):
-                os.environ.pop(key)
-        os.environ.update(saved)
-
-
 def config_command(args, home, action, key, value=None):
     command = [str(args.omp), "config", action, key]
     if action == "set":
         command.append(json.dumps(value))
     command.append("--json")
-    result = subprocess.run(command, env=dict(os.environ, HOME=str(home), USERPROFILE=str(home), NO_COLOR="1"),
+    result = subprocess.run(command, env=client_environment(args.omp_version, home),
                             cwd=home, capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=60)
     if result.returncode:
         raise RuntimeError("OMP config command failed")
     return json.loads(result.stdout)
 
 
-def prepare_home(args, root):
-    shared = root / "shared"
+def prepare_home(args, shared):
     agent = shared / ".omp" / "agent"
     agent.mkdir(parents=True)
     source = args.home / ".omp" / "agent"
@@ -262,15 +241,12 @@ def prepare_home(args, root):
     actual = config_command(args, shared, "get", "providers.maxInFlightRequests")["value"]
     if actual.get(args.provider) != args.max_in_flight:
         raise RuntimeError("OMP did not persist the requested provider limit")
-    return shared / ".omp"
 
 
-def client_args(args, root, shared, label):
-    home = root / label
-    home.mkdir()
-    (home / ".omp").symlink_to(shared, target_is_directory=True)
-    (home / "work").mkdir()
-    return argparse.Namespace(**{**vars(args), "home": home})
+def client_args(args, home, label):
+    client_dir = home / label
+    (client_dir / "work").mkdir(parents=True)
+    return argparse.Namespace(**{**vars(args), "home": home, "client_dir": client_dir})
 
 
 @contextmanager
@@ -412,14 +388,14 @@ class TaskObserver:
                                    and any(text.strip() == expected for text in texts)}})
 
 
-def run_subagents(args, root, shared, codes, record):
-    subargs = client_args(args, root, shared, "subagents")
+def run_subagents(args, home, codes, record):
+    subargs = client_args(args, home, "subagents")
     rng = random.Random(args.seed)
     for label, code in zip(("alpha", "beta"), codes):
         filler = [f"build item {n:04d} digest {rng.getrandbits(96):024x} status complete\n"
                   for n in range(360)]
         filler.insert(rng.randrange(100, 260), code + "\n")
-        (subargs.home / "work" / f"{label}.txt").write_text("".join(filler), encoding="utf-8")
+        (subargs.client_dir / "work" / f"{label}.txt").write_text("".join(filler), encoding="utf-8")
     observer = TaskObserver(codes)
 
     prompt = ("This is a parallel file-reading proof. Do not read the files yourself. Your FIRST "
@@ -477,8 +453,8 @@ def subagent_checks(observer, turn, codes):
                 parent_code_isolation=returned <= set(codes))
 
 
-def run_sessions(args, root, shared, codes, record):
-    homes = [client_args(args, root, shared, label) for label in ("alpha", "beta")]
+def run_sessions(args, home, codes, record):
+    clients = [client_args(args, home, label) for label in ("alpha", "beta")]
     barrier = threading.Barrier(2, timeout=args.turn_timeout + 120)
 
     def run_one(subargs, label, code):
@@ -501,8 +477,8 @@ def run_sessions(args, root, shared, codes, record):
             return {"turns": turns, "session_id": session_id, "error": type(error).__name__}
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(run_one, home, label, code)
-                   for home, label, code in zip(homes, ("alpha", "beta"), codes)]
+        futures = [pool.submit(run_one, client_config, label, code)
+                   for client_config, label, code in zip(clients, ("alpha", "beta"), codes)]
         results = [future.result() for future in futures]
     for label, result in zip(("alpha", "beta"), results):
         record["turns"].extend(result["turns"])
@@ -535,12 +511,12 @@ def fetch_log(command, timeout):
     return records
 
 
-def run_scenario(args, root, shared, scenario, codes):
+def run_scenario(args, home, scenario, codes):
     record = {"scenario": scenario, "codes": codes, "turns": [], "checks": {}, "compliance": {}, "errors": [],
               "max_in_flight": None, "overlap_seconds": None, "request_count": None}
     wall_start, started = math.floor(time.time() * 1000) / 1000, time.monotonic()
     try:
-        {"subagents": run_subagents, "sessions": run_sessions}[scenario](args, root, shared, codes, record)
+        {"subagents": run_subagents, "sessions": run_sessions}[scenario](args, home, codes, record)
     except Exception as error:
         record["errors"].append(type(error).__name__)
     record["wall_seconds"] = round(time.monotonic() - started, 6)
@@ -681,9 +657,8 @@ def main(argv=None):
     numbers = rng.sample(range(100000, 1000000), 2)
     codes = [f"{label}-CODE={number}" for label, number in zip(("ALPHA", "BETA"), numbers)]
     try:
-        with tempfile.TemporaryDirectory(prefix="omp-parallel-proof-") as temporary, isolated_environment():
-            root = Path(temporary)
-            version = subprocess.run([str(args.omp), "--version"], env=dict(os.environ, HOME=str(root)),
+        with temporary_client_home("omp-parallel-proof-", args.omp, expected_version) as home:
+            version = subprocess.run([str(args.omp), "--version"], env=client_environment(expected_version, home),
                                      capture_output=True, text=True, encoding="utf-8", errors="strict",
                                      check=True, timeout=60).stdout.strip()
             receipt["omp"]["version"] = version
@@ -691,9 +666,9 @@ def main(argv=None):
                 raise RuntimeError("client version differs from the expected identity")
             args.omp_version = version
             receipt["environment"].update(stateful_environment(client_environment(version)))
-            shared = prepare_home(args, root)
+            prepare_home(args, home)
             for scenario in scenarios:
-                receipt["scenarios"].append(run_scenario(args, root, shared, scenario, codes))
+                receipt["scenarios"].append(run_scenario(args, home, scenario, codes))
         if baseline is not None:
             receipt["comparison"] = compare_baseline(receipt, baseline)
     except Exception as error:

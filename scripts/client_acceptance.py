@@ -10,7 +10,6 @@ claim that install blocks or their literal shell commands were executed.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime
 import hashlib
 import http.server
@@ -22,13 +21,12 @@ import secrets
 import socketserver
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
 
 from documented_route import DEFAULT_DOC, LANES, extract, lane_blocks, provider_model_id
-from omp_client_environment import client_environment
+from omp_client_environment import client_environment, temporary_client_home
 from stock_omp_session_proof import Omp, SEED, RECALL_BUILD, RECALL_BOTH, BUILD, NAME, recalls
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -221,8 +219,7 @@ class Stub:
 
 
 def run_checks(args, home, lifecycle, receipt):
-    environment = dict(client_environment(args.omp_version), HOME=str(home), USERPROFILE=str(home), NO_COLOR="1")
-    environment.pop("OMP_ACCEPTANCE_STUB_KEY", None)
+    environment = client_environment(args.omp_version, home)
     def call(arguments):
         result = probe.launch([str(args.omp), *arguments], home / "work", args.turn_timeout, environment)
         return result.returncode, probe.summarize(result.stdout)
@@ -268,20 +265,6 @@ def run_checks(args, home, lifecycle, receipt):
             and outage["models"] == [args.model.split("/", 1)[1]])
     finally:
         lifecycle("start")
-
-
-@contextlib.contextmanager
-def isolated_windows_home(home):
-    """The shared RPC driver sets HOME; Windows also resolves its profile via USERPROFILE."""
-    previous = os.environ.get("USERPROFILE")
-    os.environ["USERPROFILE"] = str(home)
-    try:
-        yield
-    finally:
-        if previous is None:
-            os.environ.pop("USERPROFILE", None)
-        else:
-            os.environ["USERPROFILE"] = previous
 
 
 def main(argv=None):
@@ -351,10 +334,9 @@ def main(argv=None):
         if actual != args.omp_sha256.lower():
             raise RuntimeError("stock client SHA-256 mismatch")
         receipt["omp"] = {"sha256": actual, "version": args.omp_version}
-        with tempfile.TemporaryDirectory(prefix="omp-client-acceptance-") as temporary:
-            home = Path(temporary)
+        with temporary_client_home("omp-client-acceptance-", args.omp, args.omp_version) as home:
             version = probe.launch([str(args.omp), "--version"], home, 60,
-                                   dict(client_environment(args.omp_version), HOME=str(home), USERPROFILE=str(home)))
+                                   client_environment(args.omp_version, home))
             if version.returncode or version.stdout.strip() != args.omp_version:
                 raise RuntimeError("stock client version mismatch")
             key = secrets.token_hex(32) if args.local_rehearsal else args.key_file.read_text(encoding="utf-8").strip()
@@ -374,8 +356,7 @@ def main(argv=None):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.lifecycle_timeout)
                         if outcome.returncode:
                             raise RuntimeError(action + " hook failed; inspect owner-local logs")
-                with isolated_windows_home(home):
-                    run_checks(args, home, lifecycle, receipt)
+                run_checks(args, home, lifecycle, receipt)
             finally:
                 if stub:
                     stub.stop()
