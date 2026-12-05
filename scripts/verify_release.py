@@ -2897,6 +2897,9 @@ EVIDENCE_LINK_LOCATIONS: dict[MarkdownLocation, tuple[str, ...]] = {
     ("docs/QUICKSTART.md", ("Current release at a glance",)): (
         r"\[manifest\]\(\.\./releases/v\d+\.\d+\.\d+/manifest\.json\)",
     ),
+    ("docs/QUICKSTART.md", ("Acceptance evidence",)): (
+        r"\[qualification summary\]\(\.\./releases/v\d+\.\d+\.\d+/qualification\.json\)",
+    ),
 }
 
 
