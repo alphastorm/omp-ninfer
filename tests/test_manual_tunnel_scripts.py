@@ -446,7 +446,7 @@ class ManualTunnelScriptsTest(unittest.TestCase):
 
     SERVING_DOCKER = CAPTURING_DOCKER.replace(
         "  printf '%s\\n' \"$@\" > \"$DOCKER_ARGUMENT_CAPTURE\"\n  exit 42\n",
-        "  printf 'container-under-test\\n'\n  exit 0\n",
+        "  printf '%s\\n' \"$@\" > \"$DOCKER_ARGUMENT_CAPTURE\"\n  printf 'container-under-test\\n'\n  exit 0\n",
     )
 
     def test_start_verifies_the_server_against_the_concurrency_its_profile_declares(self) -> None:
@@ -460,6 +460,7 @@ class ManualTunnelScriptsTest(unittest.TestCase):
 
         sys.path.insert(0, str(ROOT / "scripts"))
         import verify_release  # noqa: PLC0415
+        from release_profiles import apply_lane_template
 
         for profile_schema, served_schema, served_offset, accepted in (
             (1, 1, 0, True), (1, 1, -1, False), (2, 2, 0, True), (2, 1, 0, False),
@@ -489,7 +490,7 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                                 "config_sha256": manifest["runtime_identity"]["configuration_sha256"],
                             },
                             "runtime": {
-                                "public_model_id": "q38-ninfer",
+                                "public_model_id": verify_release.argument_value(arguments, "--model-id"),
                                 "max_context": int(verify_release.argument_value(arguments, "--max-context")),
                                 "kv_cache": verify_release.argument_value(arguments, "--kv-dtype"),
                             },
@@ -514,17 +515,36 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                         template = json.loads((ROOT / "profiles/v0.13.0" /
                                                "qwen38-rtx5090-manual-tunnel.json").read_text())
                         profile["server"] = template["server"]
+                        lane = json.loads((ROOT / "profiles/rtx5090/qwen4.json").read_text())
+                        apply_lane_template(profile, lane, "qwen4-5090-test")
                     profile["server"]["published_port"] = server.server_address[1]
                     arguments = profile["server"]["arguments"]
                     arguments[arguments.index("--config-sha256") + 1] = verify_release.configuration_identity(profile)
 
                 state["manifest"] = root / "releases" / ACCEPTED_RELEASE / "manifest.json"
                 state["profile"] = root / "profiles" / "qwen38-rtx5090-manual-tunnel.json"
-                result, _, _ = self.launch_with_fakes(root, self.SERVING_DOCKER, serve_on_test_port)
+                def select_model(_: Path) -> None:
+                    if profile_schema == 2:
+                        manifest = json.loads(state["manifest"].read_text())
+                        manifest["runtime_identity"]["public_model_id"] = "q4-ninfer"
+                        manifest["components"]["model"]["artifact_name"] = "qwen4_35b_a3b.ninfer"
+                        state["manifest"].write_text(json.dumps(manifest))
+
+                result, capture, _ = self.launch_with_fakes(
+                    root, self.SERVING_DOCKER, serve_on_test_port, before_launch=select_model)
 
                 if accepted:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn('"status": "ok"', result.stdout)
+                    args = capture.read_text().splitlines()
+                    if profile_schema == 2:
+                        self.assertIn('"public_model_id": "q4-ninfer"', result.stdout)
+                        self.assertIn("/models/qwen4_35b_a3b.ninfer", args)
+                        self.assertIn(f"{(root / 'model.ninfer').resolve()}:/models/qwen4_35b_a3b.ninfer:ro", args)
+                        self.assertEqual(args[args.index("--memory") + 1], "40960m")
+                        self.assertIn("--session-checkpoint-pressure-save", args)
+                    else:
+                        self.assertNotIn("--memory", args)
                 else:
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("authenticated NInfer identity mismatch", result.stderr)

@@ -209,7 +209,7 @@ def unbound_names(text: str, page: str, mappings: engine.IdentityMap) -> list[Is
     view = identity_view(text, page)
     names = {value for value, scopes in mappings.items()
              if any(option.value != value for options in scopes.values() for option in options)
-             and value.startswith(("native-", "qwen38-"))}
+             and value.startswith(("native-", "qwen38-", "qwen4-"))}
     issues = []
     for match in re.finditer(r"(?<![\w.-])[\w.-]+(?![\w.-])", view):
         if match[0] not in mappings and any(match[0].startswith(name + "-") for name in names):

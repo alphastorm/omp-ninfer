@@ -63,7 +63,7 @@ def digest(path):
     return h.hexdigest()
 
 
-def documented_host_names(release):
+def documented_host_names(release, artifact_name='qwen3_8_27b.ninfer'):
     """Checkpoint directory and model file that docs/QUICKSTART.md section 3 creates for a release.
 
     v0.17 and later isolate the host store by product release; v0.13-v0.16 retain their
@@ -72,7 +72,8 @@ def documented_host_names(release):
     major, minor, patch = (int(part) for part in release.removeprefix('v').split('.'))
     if (major, minor) >= (0, 17):
         suffix = f'v{major}{minor:02d}' + (f'-{patch}' if patch else '')
-        return 'checkpoints-' + suffix, 'qwen3_8_27b-v3.ninfer'
+        return 'checkpoints-' + suffix, ('qwen3_8_27b-v3.ninfer'
+                                         if artifact_name == 'qwen3_8_27b.ninfer' else artifact_name)
     if (major, minor) >= (0, 13):
         return 'checkpoints-v013', 'qwen3_8_27b-v3.ninfer'
     return 'checkpoints', 'qwen3_8_27b.ninfer'
@@ -155,9 +156,12 @@ def main():
     checkout = home / 'omp-ninfer'
     key = home / '.config/omp-ninfer/api-key'
     logs = home / '.local/state/omp-ninfer'
-    checkpoint_directory, model_name = documented_host_names(a.release)
+    checkpoint_directory, _ = documented_host_names(a.release)
     checkpoints = home / '.local/share/omp-ninfer' / checkpoint_directory
-    model = home / '.local/share/omp-ninfer' / model_name
+    def candidate_model():
+        manifest = json.loads((clone / 'releases' / a.release / 'manifest.json').read_text(encoding='utf-8'))
+        _, name = documented_host_names(a.release, manifest['components']['model']['artifact_name'])
+        return home / '.local/share/omp-ninfer' / name
     os.environ['PATH'] = '/usr/bin:/bin:/usr/local/bin:/usr/lib/wsl/lib:' + os.environ.get('PATH', '')
     def save(name, value):
         write_atomic(root / name, json.dumps(value, indent=2) + '\n')
@@ -345,6 +349,7 @@ def main():
         assert not list(dockerconfig.iterdir()), 'anonymous Docker configuration is not empty'
         logged('anonymous-runtime-pull.log', ['docker', 'pull', runtime['image_reference']], 600, env)
         image = inspect(runtime['image_reference'])
+        model = candidate_model()
         assert model.stat().st_size == runtime['model_bytes'] and digest(model) == runtime['model_sha256']
         asset = root / dist['asset_url'].rsplit('/', 1)[-1]
         if not asset.exists():
@@ -400,7 +405,7 @@ def main():
         require_open_window()
         shutil.copy2(root / 'original-api-key', key)
         logged('beta-setup.log', [clone / 'examples/manual-tunnel/start-ninfer.sh',
-               '--model', model,
+               '--model', candidate_model(),
                '--api-key-file', key, '--log-dir', logs, '--checkpoint-dir', checkpoints], 1200, env)
         save('setup.json', {'status': 'passed', 'kind': 'published launcher setup; no route runner invoked', 'candidate': a.candidate, 'completed_utc': now()})
     elif a.action == 'identity':

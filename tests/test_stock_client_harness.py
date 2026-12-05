@@ -507,6 +507,10 @@ class WindowsInteropRelayTests(unittest.TestCase):
                         "asset_sha256": self.host.digest(asset), "binary_sha256": self.host.digest(asset)}
         runtime = {"image_reference": "fixture-image", "model_bytes": model.stat().st_size,
                    "model_sha256": self.host.digest(model)}
+        release = clone / "releases/v0.18.0"
+        release.mkdir(parents=True)
+        (release / "manifest.json").write_text(json.dumps({
+            "components": {"model": {"artifact_name": "qwen3_8_27b.ninfer"}}}))
         (clone / "compatibility.json").write_text(json.dumps({"profiles": [{
             "id": "linux-docker-local", "runtime": runtime, "client_distribution": distribution}]}))
         image = {"Config": {"Image": "fixture-image"}, "Image": "fixture-image-id",
@@ -1050,18 +1054,21 @@ class DocumentedHostNamesTests(unittest.TestCase):
         self.assertEqual(assignment("ROOT"), ".local/share/omp-ninfer")
         names = (assignment("CHECKPOINTS"), assignment("MODEL"))
         release = re.search(r"releases/(v[0-9.]+)/manifest\.json", text).group(1)
-        self.assertEqual(host.documented_host_names(release), names)
-        self.assertEqual(names[1], "qwen3_8_27b-v3.ninfer")
+        manifest = json.loads((ROOT / "releases" / release / "manifest.json").read_text())
+        self.assertEqual(host.documented_host_names(release, manifest["components"]["model"]["artifact_name"]), names)
+        self.assertEqual(host.documented_host_names("v1.0.0", "qwen4_35b_a3b.ninfer"),
+                         ("checkpoints-v100", "qwen4_35b_a3b.ninfer"))
+        historical_name = "qwen3_8_27b-v3.ninfer"
         self.assertEqual(host.documented_host_names("v0.17.0"),
-                         ("checkpoints-v017", names[1]))
+                         ("checkpoints-v017", historical_name))
         self.assertEqual(host.documented_host_names("v0.17.1"),
-                         ("checkpoints-v017-1", names[1]))
+                         ("checkpoints-v017-1", historical_name))
         self.assertEqual(host.documented_host_names("v0.18.0"),
-                         ("checkpoints-v018", names[1]))
+                         ("checkpoints-v018", historical_name))
         for version in ("v0.13.0", "v0.13.1", "v0.16.2"):
             with self.subTest(release=version):
                 self.assertEqual(host.documented_host_names(version),
-                                 ("checkpoints-v013", names[1]))
+                                 ("checkpoints-v013", historical_name))
 
 
 

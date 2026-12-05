@@ -421,6 +421,31 @@ class ArmsManifestTests(unittest.TestCase):
 
 
 class StartupSchemaTests(unittest.TestCase):
+    def test_schema34_binds_shared_capacity_without_claiming_a_measured_token_limit(self):
+        record = self.fixture()
+        record["schema_version"] = 34
+        artifact, engine, sampling = (record[k] for k in ("artifact", "engine", "sampling_defaults"))
+        artifact["max_rank_staging_bytes"] = artifact.pop("peak_staging_bytes")
+        artifact["effective_weights"] = {"converted_device_bytes": None, "host_mapped_bytes": None}
+        engine["context_capacity_mode"] = engine.pop("kv_capacity_mode")
+        engine["context_token_capacity_estimate"] = engine.pop("kv_capacity")
+        for key in ("kv_capacity_page_groups", "kv_capacity_max_page_groups"):
+            del engine[key]
+        for key in ("device_state_slots", "total_device_state_slots"):
+            del engine["context_cache"][key]
+        engine.update(swa_kv_cache="bf16", linear_state_dtype="fp32", speculative_length_policy="fixed",
+                      fp32_head_logits=False, context_pools=[dict(rank=0, domain="device",
+                                                                  capacity_bytes=2**30, block_bytes=65536)])
+        del sampling["greedy"]
+        sampling["server_overrides"]["temperature"] = 0
+        binding = self.bind(record)
+        self.assertNotIn("kv_capacity", binding["capacity"])
+        self.assertEqual(binding["capacity"]["context_token_capacity_estimate"], 131072)
+        self.assertEqual(binding["configuration"]["identity"]["weights_id"], GW_SHA)
+        sampling["server_overrides"]["temperature"] = None
+        with self.assertRaisesRegex(MODULE.CampaignError, "greedy"):
+            self.bind(record)
+
     @staticmethod
     def fixture(schema: int = 30) -> dict[str, Any]:
         return json.loads(

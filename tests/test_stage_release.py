@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from verify_release import checkpoint_host_directory, configuration_identity, product_version
 from render_compatibility import render
 from release_io import atomic_write, atomic_write_json
+from release_profiles import LANE_TEMPLATE, apply_lane_template
 
 HISTORY_SPEC = importlib.util.spec_from_file_location("staging_history", ROOT / "tests/history.py")
 assert HISTORY_SPEC is not None and HISTORY_SPEC.loader is not None
@@ -30,6 +31,63 @@ HISTORY_SPEC.loader.exec_module(HISTORY)
 
 
 class StageReleaseTests(unittest.TestCase):
+    def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
+        source, release = "v0.20.0", "v0.21.0"
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name) / "product"
+        HISTORY.resolve_commits(source)
+        subprocess.run(["git", "clone", "--quiet", "--config", "core.autocrlf=false",
+                        "--shared", "--branch", source, str(ROOT), str(root)],
+                       check=True, capture_output=True)
+        shutil.copytree(ROOT / "scripts", root / "scripts", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT / "profiles/rtx5090", root / "profiles/rtx5090", dirs_exist_ok=True)
+        src = root / "releases" / source
+        previous = self.load(src / "manifest.json")
+        lane_file = root / "profiles/rtx5090/qwen4.json"
+        lane = self.load(lane_file)
+        profile_path = next((src / "profiles").glob("*.json"))
+        profile = self.load(profile_path)
+        apply_lane_template(profile, lane, f"qwen4-5090-{release}")
+        config = configuration_identity(profile)
+        tag = "v1.0.0-qwen4-5090-beta.1"
+        stem = "ninfer-qwen4-rtx5090-v1.0.0-linux-x86_64-cuda13.1"
+        archive = root / "runtime-source.tar.gz"
+        archive.write_bytes(b"new engine source\n")
+        checksums = root / "SHA256SUMS"
+        checksums.write_text(f"{'4'*64}  {stem}.tar.gz\n{'5'*64}  {stem}.spdx.json\n")
+        lifecycle = "e" * 64
+        result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=[
+            "--release", release, "--release-tag", tag, "--source-tag", tag.replace("beta", "source"),
+            "--archive-name", stem + ".tar.gz", "--archive-sha", "4"*64, "--sbom-sha", "5"*64,
+            "--source-commit", "f"*40, "--source-archive", str(archive),
+            "--source-archive-sha", hashlib.sha256(archive.read_bytes()).hexdigest(),
+            "--checksums", str(checksums), "--lane-template", str(lane_file),
+            "--lifecycle-sha256", lifecycle])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        target = root / "releases" / release
+        manifest = self.load(target / "manifest.json")
+        self.assertEqual(manifest["components"]["native_model"], previous["components"]["model"])
+        self.assertEqual(manifest["runtime_identity"]["public_model_id"], "q4-ninfer")
+        self.assertEqual(self.load(target / LANE_TEMPLATE), lane)
+        for row in self.load(target / "compatibility.json")["profiles"]:
+            self.assertEqual(row["runtime"]["kv_dtype"], "fp8")
+            self.assertEqual(row["runtime"]["request_log_schema_version"], 34)
+            self.assertEqual(row["lifecycle"]["script_sha256"], lifecycle)
+        for snapshot in (target / "profiles").glob("*.json"):
+            self.assertEqual(configuration_identity(self.load(snapshot)), config)
+            self.assertEqual(self.load(root / "profiles" / snapshot.name)["model"]["public_id"], "q38-ninfer")
+        spec = importlib.util.spec_from_file_location("q4_rebind", root / "scripts/rebind_release.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.promote_root(release, target / "manifest.json")
+        for route in ("manual-tunnel", "windows-docker-local"):
+            fragment = (root / "examples" / route / "models.fragment.yml").read_text()
+            self.assertIn("- id: q4-ninfer\n", fragment)
+            self.assertIn('effortMap: {"minimal": "none"}', fragment)
+            self.assertNotIn("qwen3", fragment)
+
     @staticmethod
     def load(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8"))

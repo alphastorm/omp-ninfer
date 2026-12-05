@@ -404,7 +404,8 @@ def bind_server_start(
     assert isinstance(server, dict) and isinstance(identity, dict) and isinstance(engine, dict)
     assert isinstance(artifact, dict) and isinstance(sampling, dict)
     expected_artifact = matrix.artifact(spec.weights_id)
-    upstream_port = corpus.request_log_schema(start) == 30
+    schema = corpus.request_log_schema(start)
+    upstream_port = schema >= 30
     checks = {
         "identity.binary_sha256": (identity.get("binary_sha256"), matrix.binary_sha256),
         "identity.patch_stack_sha": (identity.get("patch_stack_sha"), matrix.source_commit),
@@ -422,7 +423,7 @@ def bind_server_start(
         "engine.speculative_draft_window": (engine.get("speculative_draft_window"), spec.speculative_draft_window),
         "engine.max_concurrency": (engine.get("max_concurrency"), 1),  # Serial decode speed gate, not C2 acceptance.
         "engine.prefix_reuse": (engine.get("prefix_reuse"), True),
-        "sampling_defaults.greedy": (sampling.get("greedy"), True),
+        "sampling_defaults.greedy": (corpus.greedy_sampling(start), True),
     }
     if upstream_port:
         checks["artifact.architecture"] = (artifact.get("architecture"), identity.get("target"))
@@ -436,9 +437,12 @@ def bind_server_start(
     engine_kv = engine.get("kv_cache")
     if engine_kv not in ENGINE_KV_NAMES[spec.kv_dtype]:
         raise CampaignError(f"server engine.kv_cache mismatch: {engine_kv!r} is not a {spec.kv_dtype!r} format")
-    kv_capacity = engine.get("kv_capacity")
-    if not isinstance(kv_capacity, int) or isinstance(kv_capacity, bool) or kv_capacity <= 0:
-        raise CampaignError("server_start omitted a positive engine kv_capacity")
+    capacity_key = "context_token_capacity_estimate" if schema == 34 else "kv_capacity"
+    if type(engine.get(capacity_key)) is not int or engine[capacity_key] <= 0:
+        raise CampaignError(f"server_start omitted a positive engine {capacity_key}")
+    capacity_fields = (("context_token_capacity_estimate", "context_capacity_mode", "context_pools")
+                       if schema == 34 else
+                       ("kv_capacity", "kv_capacity_mode", "kv_capacity_page_groups", "kv_capacity_max_page_groups"))
     load_seconds = artifact.get("load_seconds")
     if not isinstance(load_seconds, (int, float)) or isinstance(load_seconds, bool) or load_seconds < 0:
         raise CampaignError("server_start omitted artifact load seconds")
@@ -447,10 +451,7 @@ def bind_server_start(
         "instance_id": instance_id,
         "configuration": configuration,
         "capacity": {
-            "kv_capacity": kv_capacity,
-            "kv_capacity_mode": engine.get("kv_capacity_mode"),
-            "kv_capacity_page_groups": engine.get("kv_capacity_page_groups"),
-            "kv_capacity_max_page_groups": engine.get("kv_capacity_max_page_groups"),
+            **{key: engine.get(key) for key in capacity_fields},
             "artifact_load_seconds": float(load_seconds),
         },
     }
@@ -1135,7 +1136,8 @@ def combine_receipts(
             raise CampaignError(f"arm {label} configuration hash does not match its configuration")
         if not isinstance(capacity, dict):
             raise CampaignError(f"arm {label} receipt omitted capacity facts")
-        positive_int(capacity.get("kv_capacity"), f"arm {label} kv_capacity")
+        key = "context_token_capacity_estimate" if "context_token_capacity_estimate" in capacity else "kv_capacity"
+        positive_int(capacity.get(key), f"arm {label} {key}")
     models = {receipt.get("model") for receipt in by_label.values()}
     if len(models) != 1:
         raise CampaignError("arm receipts must serve one public model id")
@@ -1179,7 +1181,7 @@ def combine_receipts(
             "quality": quality_by_label.get(label),
         }
         holds_qualified_context = (
-            capacity is not None and capacity["kv_capacity"] >= matrix.qualified_context
+            capacity is not None and capacity.get("kv_capacity", 0) >= matrix.qualified_context
         )
         entry["holds_qualified_context"] = holds_qualified_context
         if spec.max_context > matrix.qualified_context and capacity is not None:
@@ -1188,8 +1190,8 @@ def combine_receipts(
                     "arm": label,
                     "status": status,
                     "max_context": spec.max_context,
-                    "kv_capacity": capacity["kv_capacity"],
-                    "fits_declared_context": capacity["kv_capacity"] >= spec.max_context,
+                    "kv_capacity": capacity.get("kv_capacity"),
+                    "fits_declared_context": capacity.get("kv_capacity", 0) >= spec.max_context,
                     "peak_memory_used_mib": (capacity.get("device_memory") or {}).get("peak_memory_used_mib"),
                 }
             )
@@ -1235,7 +1237,9 @@ def combine_receipts(
         reasons: list[str] = []
         if spec.role != "candidate":
             reasons.append(f"{spec.role} arms are not promotion candidates")
-        if not holds_qualified_context:
+        if "context_token_capacity_estimate" in capacity:
+            reasons.append("a token capacity estimate alone cannot establish the qualified context")
+        elif not holds_qualified_context:
             reasons.append(
                 f"automatic KV capacity {capacity['kv_capacity']} is below the qualified context {matrix.qualified_context}"
             )

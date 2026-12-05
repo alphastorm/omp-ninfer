@@ -13,7 +13,7 @@
 #     --assets ~/Desktop/ninfer-v0.5.1-release --archive-sha <sha256> --sbom-sha <sha256> \
 #     --source-archive-sha <sha256> --base-image ghcr.io/alphastorm/ninfer@sha256:<64hex> \
 #     --runtime-base-receipt-release runtime-base-<sha8>-<yyyymmdd> \
-#     [--beta 1] [--notes-file FILE] [--dry-run]
+#     [--family qwen38|qwen4] [--beta 1] [--notes-file FILE] [--dry-run]
 #
 # --base-image is the image_reference from a publish-runtime-base.yml prerelease receipt
 # named by --runtime-base-receipt-release: the digest-pinned master-compatible runtime dependency
@@ -26,14 +26,16 @@ set -euo pipefail
 
 REPO=alphastorm/ninfer
 RUNTIME_REPO_DIR="${NINFER_RUNTIME_DIR:-$HOME/Development/ninfer-lane-5090}"
+family=qwen38
 version=""; commit=""; assets=""; archive_sha=""; sbom_sha=""; source_sha=""; base_image=""; runtime_base_receipt_release=""; beta=1; notes_file=""; dry_run=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --version|--commit|--assets|--archive-sha|--sbom-sha|--source-archive-sha|--base-image|--runtime-base-receipt-release|--beta|--notes-file)
+    --version|--commit|--assets|--archive-sha|--sbom-sha|--source-archive-sha|--base-image|--runtime-base-receipt-release|--beta|--notes-file|--family)
       (($# >= 2)) || { echo "$1 requires a value" >&2; exit 2; } ;;
   esac
   case "$1" in
     --version) version="$2"; shift 2 ;;
+    --family) family="$2"; shift 2 ;;
     --commit) commit="$2"; shift 2 ;;
     --assets) assets="$2"; shift 2 ;;
     --archive-sha) archive_sha="$2"; shift 2 ;;
@@ -56,12 +58,14 @@ done
 [ -d "$assets" ] || { echo "--assets must be a directory" >&2; exit 2; }
 [ -z "$notes_file" ] || [ -f "$notes_file" ] || { echo "--notes-file missing" >&2; exit 2; }
 
-archive="ninfer-qwen38-rtx5090-$version-linux-x86_64-cuda13.1.tar.gz"
-sbom="ninfer-qwen38-rtx5090-$version-linux-x86_64-cuda13.1.spdx.json"
-sums="ninfer-qwen38-rtx5090-$version-linux-x86_64-cuda13.1.SHA256SUMS"
+[[ "$family" == qwen38 || "$family" == qwen4 ]] || { echo "unsupported RTX 5090 family" >&2; exit 2; }
+stem="ninfer-$family-rtx5090-$version-linux-x86_64-cuda13.1"
+archive="$stem.tar.gz"
+sbom="$stem.spdx.json"
+sums="$stem.SHA256SUMS"
 source_archive="runtime-source-${commit:0:8}.tar.gz"
-binary_tag="$version-qwen38-5090-beta.$beta"
-source_tag="$version-qwen38-5090-source.$beta"
+binary_tag="$version-$family-5090-beta.$beta"
+source_tag="$version-$family-5090-source.$beta"
 
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 for asset in "$archive" "$sbom" "$sums" "$source_archive"; do
@@ -144,4 +148,4 @@ gh workflow run publish-runtime-image.yml --repo "$REPO" --ref "$binary_tag" \
   -f "source_commit=$commit" -f "release_tag=$binary_tag" -f "binary_asset=$archive" -f "binary_sha256=$archive_sha" \
   -f "base_image=$base_image" -f "runtime_base_receipt_release=$runtime_base_receipt_release"
 echo "published $binary_tag and $source_tag; runtime-image workflow dispatched"
-echo "next: wait for the workflow, then read image_digest from the $version-qwen38-5090-runtime-beta.$beta receipt and run scripts/stage_release.py"
+echo "next: wait for the workflow, then read image_digest from the $version-$family-5090-runtime-beta.$beta receipt and run scripts/stage_release.py"

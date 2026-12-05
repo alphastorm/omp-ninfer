@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_io import atomic_write, atomic_write_json
-from release_profiles import stamp_profile
+from release_profiles import LANE_TEMPLATE, models_fragment, stamp_profile
 from verify_release import COMPONENT_TAG_RE, effective_native_model, product_version, runtime_contract_lanes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -192,6 +192,7 @@ def promote_root(release: str, manifest_path: Path) -> None:
         save(manifest_path, manifest)
     clients = {row["id"]: row["client_distribution"]
                for row in load(release_root / "compatibility.json")["profiles"]}
+    lane = load(release_root / LANE_TEMPLATE) if (release_root / LANE_TEMPLATE).is_file() else None
     for profile_path in sorted((ROOT / "profiles").glob("*.json")):
         staged_profile = release_root / "profiles" / profile_path.name
         profile = load(staged_profile if staged_profile.is_file() else profile_path)
@@ -199,6 +200,10 @@ def promote_root(release: str, manifest_path: Path) -> None:
         save(profile_path, profile)
         if staged_profile.is_file():
             atomic_write(staged_profile, profile_path.read_bytes())
+        if lane is not None:
+            route = {"manual-ssh-tunnel": "manual-tunnel", "native-windows-docker-local": "windows-docker-local"}[
+                profile["installation_mode"]]
+            atomic_write(ROOT / "examples" / route / "models.fragment.yml", models_fragment(profile, lane))
     for name, pattern, replacement in (
         ("start-ninfer.sh", r'^MANIFEST="\$ROOT/releases/[^/]+/manifest\.json"$',
          f'MANIFEST="$ROOT/releases/{release}/manifest.json"'),
@@ -214,11 +219,11 @@ def promote_root(release: str, manifest_path: Path) -> None:
 
 def pin_lane_urls(compatibility_path: Path, manifest_path: Path, release: str, raw: str) -> None:
     compatibility = load(compatibility_path)
+    manifest = load(manifest_path)
     for profile in compatibility.get("profiles", []):
         gpu = profile.get("gpu_qualification", {})
-        if gpu.get("profile", "").startswith("qwen38-5090"):
+        if gpu.get("profile") == manifest["runtime_identity"]["deployment_profile"]:
             gpu["receipt"]["url"] = f"{raw}/releases/{release}/{PRIMARY_RECEIPT}"
-    manifest = load(manifest_path)
     variants = {item["id"]: item for item in manifest["components"].get("ninfer_variants", [])}
     for variant in compatibility.get("runtime_variants", []):
         summary = variants[variant["id"]]["qualification"]["summary"]

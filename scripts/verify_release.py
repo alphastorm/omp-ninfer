@@ -35,7 +35,7 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
-from release_profiles import stamp_profile
+from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, stamp_profile
 from compose_native_qualification import (
     bidirectional_rollback,
     first_release_rollback,
@@ -112,7 +112,7 @@ MARKDOWN_REFERENCE_RE = re.compile(r'^\[[^]]+\]:\s+(\S+)', re.MULTILINE)
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # A NInfer component tag and an OMP client component tag, as they appear in public prose.
 COMPONENT_TAG_RE = re.compile(
-    r"\bv\d+\.\d+\.\d+-qwen38-[0-9a-z-]+\.\d+\b"
+    r"\bv\d+\.\d+\.\d+-qwen(?:38|4)-[0-9a-z-]+\.\d+\b"
     r"|\bomp-\d+\.\d+\.\d+-cross-platform-(?:preview|beta)-\d+\b"
 )
 
@@ -239,7 +239,7 @@ def effective_native_model(manifest: dict[str, Any]) -> dict[str, Any]:
     return model if isinstance(model, dict) else {}
 
 
-def validate_model_component(model: Any, label: str, errors: list[str]) -> None:
+def validate_model_component(model: Any, label: str, errors: list[str], *, family: str = "qwen38") -> None:
     require(isinstance(model, dict), f"{label} must be an object", errors)
     if not isinstance(model, dict):
         return
@@ -247,8 +247,8 @@ def validate_model_component(model: Any, label: str, errors: list[str]) -> None:
     require_https(model.get("repository"), f"{label}.repository", errors)
     require_git_sha(model.get("revision"), f"{label}.revision", errors)
     require_https(model.get("artifact_url"), f"{label}.artifact_url", errors)
-    require(model.get("artifact_name") == "qwen3_8_27b.ninfer",
-            f"{label}.artifact_name must be qwen3_8_27b.ninfer", errors)
+    require(family in FAMILY_ARTIFACTS and model.get("artifact_name") == FAMILY_ARTIFACTS[family],
+            f"{label}.artifact_name must be {FAMILY_ARTIFACTS.get(family, 'a supported model')}", errors)
     expected_url = (
         f"{model.get('repository')}/resolve/{model.get('revision')}/{model.get('artifact_name')}"
     )
@@ -1888,7 +1888,7 @@ def runtime_contract_lanes(manifest: dict[str, Any]) -> dict[str, str]:
     """Derive display labels without changing the manifest's component identities."""
     components = manifest.get("components", {})
     tag = components.get("ninfer", {}).get("release_tag", "")
-    match = re.fullmatch(r"v\d+\.\d+\.\d+-qwen38-5090-(beta\.\d+)", tag)
+    match = re.fullmatch(r"v\d+\.\d+\.\d+-qwen(?:38|4)-5090-(beta\.\d+)", tag)
     lanes = {"rtx5090-container": f"RTX 5090 {match[1]} container"} if match else {}
     for variant in components.get("ninfer_variants", []):
         match = re.fullmatch(r"(v\d+\.\d+\.\d+)-qwen38-(3090|4090)-(beta\.\d+)",
@@ -2167,6 +2167,59 @@ def argument_value(arguments: list[Any], flag: str) -> Any:
     except ValueError:
         return None
     return arguments[index + 1] if index + 1 < len(arguments) else None
+
+
+def lane_template_errors(lane: dict) -> list[str]:
+    """The release owns tuning; it cannot turn off the published contract or supply another
+    config, identity, credential, file input or positional model behind the launcher's back."""
+    errors: list[str] = []
+    args = lane.get("arguments")
+    if not isinstance(args, list) or not all(isinstance(arg, str) and arg for arg in args):
+        return ["RTX 5090 template arguments must be a nonempty string array"]
+    required_flags = {"--vision", "--preserve-thinking", "--session-checkpoint-require-origin-auth",
+                      "--session-checkpoint-autosave", "--session-checkpoint-pressure-save"}
+    value_options = {"--max-context", "--context-capacity", "--host-cache-capacity", "--ple-placement",
+                     "--memory-headroom", "--prefill-chunk", "--kv-dtype", "--linear-state-dtype",
+                     "--max-concurrency", "--pending-timeout", "--spec", "--draft-tokens",
+                     "--proposal-head", "--session-checkpoint-quota-mib",
+                     "--session-checkpoint-staging-mib", "--gpu-keep-warm-ms"}
+    seen = set()
+    tokens = iter(args)
+    for flag in tokens:
+        if flag in seen or flag not in required_flags | value_options:
+            return [f"RTX 5090 template has a duplicate or unsupported tuning argument: {flag}"]
+        seen.add(flag)
+        if flag in value_options:
+            value = next(tokens, "")
+            if not value or value.startswith("-"):
+                return [f"RTX 5090 template {flag} needs a value"]
+    require(required_flags <= seen, "RTX 5090 template must retain vision, thinking history, origin auth and durable saves", errors)
+    for flag in ("--max-context", "--max-concurrency", "--draft-tokens", "--session-checkpoint-quota-mib",
+                 "--session-checkpoint-staging-mib"):
+        require(re.fullmatch(r"[1-9][0-9]*", argument_value(args, flag) or "") is not None,
+                f"RTX 5090 template requires positive {flag}", errors)
+    require(argument_value(args, "--spec") == "dflash2" and "--kv-dtype" in seen
+            and "--host-cache-capacity" in seen, "RTX 5090 template must bind backend, KV and host context", errors)
+    require(lane.get("family") == "qwen4" and lane.get("public_model_id") == "q4-ninfer",
+            "RTX 5090 template must name qwen4 and q4-ninfer", errors)
+    component = lane.get("model")
+    if isinstance(component, dict):
+        url = f"{component.get('repository')}/resolve/{component.get('revision')}/{component.get('artifact_name')}"
+        validate_model_component({**component, "artifact_url": url}, "template.model", errors, family="qwen4")
+        require(component.get("repository") == "https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer",
+                "template.model must bind the Qwen4-35B-A3B repository", errors)
+    else:
+        errors.append("template.model must be a component")
+    require(lane.get("status_schema_version") == 2 and lane.get("request_log_schema_version") == 34,
+            "Qwen4 requires status schema 2 and request log schema 34", errors)
+    for key in ("maximum_output_tokens", "minimum_disk_gib", "container_memory_mib", "minimum_runtime_memory_mib"):
+        require(type(lane.get(key)) is int and lane[key] > 0, f"RTX 5090 template requires positive {key}", errors)
+    require(lane.get("thinking_efforts") == ["minimal", "low", "high", "xhigh"]
+            and lane.get("effort_map") == {"minimal": "none"},
+            "Qwen4 template must expose off, low, high and xhigh", errors)
+    require(isinstance(lane.get("display_name"), str) and bool(lane["display_name"]),
+            "RTX 5090 template requires a model display name", errors)
+    return errors
 
 
 REQUIRED_TUNING_VALUES = (
@@ -3441,7 +3494,7 @@ def validate_native_quality(root: Path, release: str, variant: dict[str, Any], e
 
 
 def validate_server_arguments(
-    profile: dict[str, Any], label: str, errors: list[str]
+    profile: dict[str, Any], label: str, errors: list[str], lane: dict | None = None
 ) -> None:
     transport = profile.get("transport", {})
     model = profile.get("model", {})
@@ -3468,13 +3521,21 @@ def validate_server_arguments(
                 f"{label}: cannot derive {flag} from structured profile fields", errors)
         require(arguments.count(flag) == 1 and argument_value(arguments, flag) == expected,
                 f"{label}: {flag} must occur once and equal {expected}", errors)
-    for flag in REQUIRED_TUNING_VALUES:
-        value = argument_value(arguments, flag)
-        require(arguments.count(flag) == 1 and isinstance(value, str) and bool(value),
-                f"{label}: {flag} must occur once with a non-empty value", errors)
-    for flag in REQUIRED_SERVER_FLAGS:
-        require(arguments.count(flag) == 1, f"{label}: must include {flag} exactly once", errors)
-    if server.get("status_schema_version") == 2:
+    if lane is not None:
+        require(tuning_arguments(arguments) == lane.get("arguments"),
+                f"{label}: tuning arguments must equal the release-local RTX 5090 template", errors)
+        require(all(profile.get("runtime_host", {}).get(key) == lane.get(key) for key in
+                    ("minimum_runtime_memory_mib", "container_memory_mib", "minimum_disk_gib"))
+                and server.get("status_schema_version") == lane.get("status_schema_version"),
+                f"{label}: runtime floors and status schema must match the release-local template", errors)
+    else:
+        for flag in REQUIRED_TUNING_VALUES:
+            value = argument_value(arguments, flag)
+            require(arguments.count(flag) == 1 and isinstance(value, str) and bool(value),
+                    f"{label}: {flag} must occur once with a non-empty value", errors)
+        for flag in REQUIRED_SERVER_FLAGS:
+            require(arguments.count(flag) == 1, f"{label}: must include {flag} exactly once", errors)
+    if lane is None and server.get("status_schema_version") == 2:
         require(argument_value(arguments, "--host-context-mib") == "20867.734375",
                 f"{label}: unified Host budget must preserve 21881405440 bytes", errors)
         for flag in ("--host-state-slots", "--host-kv-mib", "--max-private-continuations"):
@@ -3549,6 +3610,7 @@ def validate_profile_contract(
     errors: list[str],
     upstream_client: bool = False,
     per_model_stateful: bool = False,
+    lane: dict | None = None,
 ) -> None:
     require(profile.get("schema_version") == 1, f"{label}: schema_version must be 1", errors)
     require(profile.get("release") == release, f"{label}: release must match the manifest", errors)
@@ -3589,7 +3651,7 @@ def validate_profile_contract(
     require(isinstance(server.get("checkpoint_seccomp_sha256"), str)
             and SHA256_RE.fullmatch(server.get("checkpoint_seccomp_sha256") or "") is not None,
             f"{label}: checkpoint_seccomp_sha256 must be a SHA-256", errors)
-    validate_server_arguments(profile, label, errors)
+    validate_server_arguments(profile, label, errors, lane)
 
     omp_provider = profile.get("omp_provider", {})
     require(omp_provider.get("api") == "openai-responses",
@@ -4085,9 +4147,23 @@ def validate(
     model = components.get("model", {})
     runtime = manifest.get("runtime_identity", {})
     manifest_qualification = manifest.get("qualification", {})
-    validate_model_component(model, "components.model", errors)
+    family = "qwen4" if "-qwen4-5090-" in str(ninfer.get("release_tag")) else "qwen38"
+    validate_model_component(model, "components.model", errors, family=family)
     if not isinstance(model, dict):
         model = {}
+    lane = None
+    if family == "qwen4":
+        template_path = manifest_path.parent / LANE_TEMPLATE
+        if template_path.is_file():
+            lane = load_json(template_path)
+            errors.extend(lane_template_errors(lane))
+            require(lane.get("model") == {k: v for k, v in model.items() if k != "artifact_url"}
+                    and lane.get("public_model_id") == runtime.get("public_model_id"),
+                    "RTX 5090 template must bind the manifest model and public ID", errors)
+        else:
+            errors.append("Qwen4 requires a release-local RTX 5090 template")
+        require(not components.get("ninfer_variants") or "native_model" in components,
+                "Qwen4 container must bind a separate Qwen3.8 model for native lanes", errors)
     if "native_model" in components:
         validate_model_component(components["native_model"], "components.native_model", errors)
         require(components["native_model"] != model,
@@ -4113,7 +4189,7 @@ def validate(
     validate_profile_contract(profile, "profile", release, model,
                               runtime.get("public_model_id"),
                               runtime.get("deployment_profile"), errors, upstream_omp,
-                              per_model_stateful=per_model_stateful)
+                              per_model_stateful=per_model_stateful, lane=lane)
     profiles: list[tuple[str, dict[str, Any]]] = [("profile", profile)]
 
     profiles_dir = manifest_path.parent / "profiles" if draft_posture else root / "profiles"
@@ -4134,7 +4210,7 @@ def validate(
             validate_profile_contract(extra_profile, f"profiles/{extra_path.name}", release,
                                       model, runtime.get("public_model_id"),
                                       runtime.get("deployment_profile"), errors, upstream_omp,
-                                      per_model_stateful=per_model_stateful)
+                                      per_model_stateful=per_model_stateful, lane=lane)
             profiles.append((f"profiles/{extra_path.name}", extra_profile))
 
     release_compatibility_path = manifest_path.parent / "compatibility.json"

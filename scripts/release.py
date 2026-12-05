@@ -47,9 +47,10 @@ STAGE_VALUE_OPTIONS = {
     "release_tag", "source_tag", "source_commit", "binary_sha", "archive_sha",
     "source_archive_sha", "source_archive", "checksums", "sbom_sha", "image_digest",
     "runtime_receipt_release", "archive_name", "profile_from", "config_sha", "upstream_commit",
-    "model_revision", "model_sha256", "model_bytes", "profile_template_dir",
+    "model_revision", "model_sha256", "model_bytes", "profile_template_dir", "lane_template",
+    "lifecycle_sha256",
 }
-STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir"}
+STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir", "lane_template"}
 
 
 class ReleaseError(ValueError):
@@ -341,6 +342,9 @@ class ReleaseDriver:
         return path
 
     def declared(self, group: str, path: str) -> bool:
+        if group == "lane-pin" and path in ("examples/manual-tunnel/models.fragment.yml",
+                                            "examples/windows-docker-local/models.fragment.yml"):
+            return True
         if group == "guide":
             return path == "docs/QUICKSTART.md"
         if path.startswith(f"releases/{self.release}/"):

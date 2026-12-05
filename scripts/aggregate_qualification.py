@@ -259,7 +259,8 @@ def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[s
                       if edge.get("external") is True}
     require(set(assets or {}) == external_roles, "arguments", "/asset", "external asset roles differ from bundle declarations")
     dispositions(root, release, projected, plan)
-    source_identity(bundles, projected, previous)
+    if bundles:
+        source_identity(bundles, projected, previous, projected["components"]["ninfer"]["upstream_commit"])
     pending = {}
     output_q = deepcopy(q)
     decision_order = {"native-speed-decision": 0, "native-identity-decision": 1,
@@ -414,7 +415,8 @@ def deployment_policy(release: str, current: dict[str, Any], previous: dict[str,
                 f"releases/{release}/manifest.json", "/runtime_identity/configuration_sha256",
                 "kept deployment profile changed configuration identity")
         return "keep"
-    require(current.get("deployment_profile") == "qwen38-5090-" + release
+    family = "qwen4" if current.get("public_model_id") == "q4-ninfer" else "qwen38"
+    require(current.get("deployment_profile") == f"{family}-5090-{release}"
             and current.get("configuration_sha256") != previous.get("configuration_sha256"),
             f"releases/{release}/manifest.json", "/runtime_identity",
             "advanced deployment profile must name this release and change configuration identity")
@@ -498,7 +500,7 @@ def plan_limitations(plan: dict[str, Any], plan_path: Path) -> list[str]:
 
 
 def source_identity(bundles: dict[str, Bundle], manifest: dict[str, Any],
-                    previous: dict[str, Any]) -> dict[str, Any]:
+                    previous: dict[str, Any], upstream_commit: str) -> dict[str, Any]:
     runtime = manifest["components"]["ninfer"]
     sources = {}
     for lane, bundle in bundles.items():
@@ -543,7 +545,7 @@ def source_identity(bundles: dict[str, Bundle], manifest: dict[str, Any],
     else:
         base["variants"] = {bundle.row["id"]: {"source_commit": bundle.row["source_commit"], **sources[lane]}
                             for lane, bundle in bundles.items()}
-    base.update(carried_variants=carried, upstream_commit=runtime["upstream_commit"],
+    base.update(carried_variants=carried, upstream_commit=upstream_commit,
                 model_artifact_sha256=verifier.effective_native_model(manifest)["artifact_sha256"])
     return base
 
@@ -1019,7 +1021,12 @@ def plan_outputs(root: Path, release: str, plan_path: Path, directories: dict[st
     output["composition"]["behavioral_qualification"]["scope"] = (
         clauses["rtx5090-container"]
         + "; retained component-level runtime qualification, not client-platform or product-route acceptance.")
-    output["native_runtime_identity"] = source_identity(bundles, manifest, previous)
+    # Re-cut native sources are proven against this runtime above. An entirely carried native
+    # stack retains *its* upstream base even when the container moves to another engine line.
+    upstream = (manifest["components"]["ninfer"]["upstream_commit"] if bundles else
+                inputs.load(root / "releases" / previous["release"] / "qualification.json")
+                ["native_runtime_identity"]["upstream_commit"])
+    output["native_runtime_identity"] = source_identity(bundles, manifest, previous, upstream)
     pending = {}
     if publication_path is not None:
         pending.update(_runtime_outputs(inputs, root, release, manifest, output,
