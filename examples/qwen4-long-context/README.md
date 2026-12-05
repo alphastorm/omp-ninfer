@@ -201,9 +201,11 @@ context and concurrency. The PRO 6000 config remains a separate hardware experim
 until a product route and its actual qualification exist.
 
 The product JSON templates intentionally retain PR 206's request-log schema 34
-contract. The standalone source pinned above emits schema 35. A product cut from
-that newer runtime also needs explicit schema-35 consumer classification and tests,
-updated runtime bindings, and fresh qualification. This overlay does not declare
-schema 35 compatible or relabel its logs as schema 34. Run the standalone capacity
-experiments now; clear that runtime-admission dependency before staging the newer
-engine as a product release.
+contract. Pinned upstream `8c115d92` declares schema 33; the rebased fork at
+[`165e671e`](https://github.com/alphastorm/ninfer/blob/165e671e8176c459d781a3397463d6659526e593/src/serve/request_log.h)
+declares schema 35. A product cut from that newer fork also needs explicit
+schema-35 consumer classification and tests, updated runtime bindings, and fresh
+durability qualification. This overlay does not declare schema 35 compatible or
+relabel its logs as schema 34. Run the standalone capacity experiments now; clear
+that runtime-admission dependency before staging the newer engine as a product
+release.

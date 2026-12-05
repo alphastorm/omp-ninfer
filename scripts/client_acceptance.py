@@ -85,7 +85,8 @@ def container_configuration(root, release, lane):
               "concurrency": int(argument_value(args, "--max-concurrency")),
               "public_model_id": argument_value(args, "--model-id")}
     if (profile["omp_provider"]["context_window"] != result["max_context"]
-            or profile["omp_provider"]["request_model_id"] != result["public_model_id"]):
+            or profile["omp_provider"]["request_model_id"] != result["public_model_id"]
+            or profile["model"]["public_id"] != result["public_model_id"]):
         raise ValueError("container provider must advertise its server's context and model")
     return result
 
@@ -302,7 +303,7 @@ def main(argv=None):
     parser.add_argument("--release", help="candidate release; defaults to the checkout's compatibility authority")
     parser.add_argument("--local-rehearsal", action="store_true")
     parser.add_argument("--endpoint")
-    parser.add_argument("--model-id", help="served model ID; defaults to the model the selected lane's documented provider step configures")
+    parser.add_argument("--model-id", help="served model ID; defaults to the selected release's bound server in live mode, or the documented provider in rehearsal")
     parser.add_argument("--key-file", type=Path)
     for action in ("restart", "stop", "start"):
         parser.add_argument("--" + action + "-cmd", type=command_json)
@@ -321,7 +322,7 @@ def main(argv=None):
                 or endpoint.path.rstrip("/") != "/v1"):
             parser.error("use the documented http://loopback:port/v1 route, not a remote or credential-bearing URL")
     args.omp = args.omp.resolve()
-    model_id = args.model_id or documented_model_id(args.lane)
+    model_id = args.model_id
     context_window, concurrency = 131072, 1  # Serial synthetic rehearsal, not a shipping-policy claim.
     runtime_configuration = None
     if args.lane.startswith("rtx5090-") and not args.local_rehearsal:
@@ -352,6 +353,9 @@ def main(argv=None):
         if errors or runtime_configuration is None:
             parser.error("native acceptance requires the exact bound candidate profile: " + "; ".join(errors))
         context_window, concurrency = runtime_configuration["max_context"], runtime_configuration["concurrency"]
+    if model_id is None:
+        model_id = (runtime_configuration["public_model_id"] if runtime_configuration is not None
+                    else documented_model_id(args.lane))
     args.model = "ninfer-acceptance/" + model_id
     receipt = {"artifact_type": "omp_ninfer_client_acceptance", "schema_version": 1,
                "receipt_class": receipt_class(args.local_rehearsal), "qualification_claimed": False,

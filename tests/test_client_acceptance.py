@@ -186,6 +186,28 @@ class DocumentedModelTests(unittest.TestCase):
                 self.configured("--lane", "rtx5090-windows-client")
                 self.assertEqual(prepare.call_args.kwargs, {"context_window": window, "concurrency": concurrency})
 
+    def test_staged_release_defaults_to_its_bound_qwen4_model_before_guide_promotion(self):
+        from release_profiles import apply_lane_template
+        lane = json.loads((ROOT / "profiles/rtx5090/qwen4-512k-fp8-c1.json").read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            guide = root / "docs/QUICKSTART.md"
+            guide.parent.mkdir(parents=True)
+            guide.write_bytes(runner.DEFAULT_DOC.read_bytes())
+            release = "v1.0.0"
+            directory = root / "releases" / release / "profiles"
+            directory.mkdir(parents=True)
+            for path in ROOT.glob("profiles/qwen38-rtx5090-*.json"):
+                profile = json.loads(path.read_text())
+                apply_lane_template(profile, lane, "qwen4-staged-test")
+                profile["release"] = release
+                (directory / path.name).write_text(json.dumps(profile))
+            (directory.parent / "manifest.json").write_text(json.dumps({"runtime_identity": {
+                "configuration_sha256": verify.configuration_identity(profile)}}))
+            with patch.object(runner, "ROOT", root), patch.object(runner, "DEFAULT_DOC", guide):
+                seen = self.configured("--lane", "rtx5090-windows-client", "--release", release)
+            self.assertEqual(seen, {"models": ["q4-ninfer"], "selector": "ninfer-acceptance/q4-ninfer"})
+
     def test_native_defaults_follow_a_candidates_renamed_provider_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
             root = candidate_checkout(Path(directory))
