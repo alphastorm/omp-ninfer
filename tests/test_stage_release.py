@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTOR = ROOT / "tests" / "fixtures" / "upstream-omp-component.json"
@@ -41,7 +42,21 @@ class StageReleaseTests(unittest.TestCase):
                 args = lane["arguments"][:index] + placement + lane["arguments"][index + 2:]
                 self.assertTrue(any("explicit Host PLE" in e for e in lane_template_errors({**lane, "arguments": args})))
 
-    def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
+    def test_template_refuses_unqualified_resource_budgets(self):
+        from verify_release import lane_template_errors
+        lane = self.load(ROOT / "profiles/rtx5090/qwen4.json")
+        self.assertEqual(lane_template_errors(lane), [])
+        for field, value, message in (
+            ("container_memory_mib", 28 * 1024 - 1, "container_memory_mib"),
+            ("minimum_runtime_memory_mib", 30 * 1024 - 1, "minimum_runtime_memory_mib"),
+            ("container_memory_mib", 28 * 1024 + 1, "outside the container"),
+            ("minimum_disk_gib", 79, "minimum_disk_gib"),
+            ("container_swap_mib", 1, "swap"),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assertTrue(any(message in error for error in lane_template_errors({**lane, field: value})))
+
+    def stage_qwen4(self):
         source, release = "v0.20.0", "v0.21.0"
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -54,7 +69,6 @@ class StageReleaseTests(unittest.TestCase):
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(ROOT / "profiles/rtx5090", root / "profiles/rtx5090", dirs_exist_ok=True)
         src = root / "releases" / source
-        previous = self.load(src / "manifest.json")
         lane_file = root / "profiles/rtx5090/qwen4.json"
         lane = self.load(lane_file)
         profile_path = next((src / "profiles").glob("*.json"))
@@ -68,6 +82,12 @@ class StageReleaseTests(unittest.TestCase):
         checksums = root / "SHA256SUMS"
         checksums.write_text(f"{'4'*64}  {stem}.tar.gz\n{'5'*64}  {stem}.spdx.json\n")
         lifecycle = "e" * 64
+        receipt = self.load(src / "qualification/rtx5090.json")
+        receipt["identity"].update(patch_stack_sha="f"*40, upstream_base_sha="9"*40, binary_sha256="7"*64,
+                                   config_sha256=config, deployment_profile=f"qwen4-5090-{release}",
+                                   model_id=lane["public_model_id"], model_artifact_sha256=lane["model"]["artifact_sha256"])
+        receipt_path = root / "rtx5090.json"
+        self.save(receipt_path, receipt)
         result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=[
             "--release", release, "--release-tag", tag, "--source-tag", tag.replace("beta", "source"),
             "--archive-name", stem + ".tar.gz", "--archive-sha", "4"*64, "--sbom-sha", "5"*64,
@@ -75,9 +95,23 @@ class StageReleaseTests(unittest.TestCase):
             "--runtime-receipt-release", tag, "--image-digest", "sha256:"+"6"*64, "--binary-sha", "7"*64,
             "--source-archive-sha", hashlib.sha256(archive.read_bytes()).hexdigest(),
             "--checksums", str(checksums), "--lane-template", str(lane_file),
-            "--lifecycle-sha256", lifecycle])
+            "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        target = root / "releases" / release
+        return root, src, root / "releases" / release, lane, config, lifecycle
+
+    def promote_qwen4(self, root, target):
+        spec = importlib.util.spec_from_file_location("q4_rebind", root / "scripts/rebind_release.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.promote_root(target.name, target / "manifest.json")
+
+    def release_tool(self, root, release, tool, *flags):
+        return subprocess.run([sys.executable, f"scripts/{tool}.py", "--release", release, *flags],
+                              cwd=root, capture_output=True, text=True)
+
+    def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
+        root, src, target, lane, config, lifecycle = self.stage_qwen4()
+        previous = self.load(src / "manifest.json")
         manifest = self.load(target / "manifest.json")
         self.assertEqual(manifest["components"]["native_model"], previous["components"]["model"])
         self.assertEqual(manifest["components"]["ninfer"]["upstream_commit"], "9"*40)
@@ -93,15 +127,213 @@ class StageReleaseTests(unittest.TestCase):
         for snapshot in (target / "profiles").glob("*.json"):
             self.assertEqual(configuration_identity(self.load(snapshot)), config)
             self.assertEqual(self.load(root / "profiles" / snapshot.name)["model"]["public_id"], "q38-ninfer")
-        spec = importlib.util.spec_from_file_location("q4_rebind", root / "scripts/rebind_release.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.promote_root(release, target / "manifest.json")
+        self.promote_qwen4(root, target)
         for route in ("manual-tunnel", "windows-docker-local"):
             fragment = (root / "examples" / route / "models.fragment.yml").read_text()
             self.assertIn("- id: q4-ninfer\n", fragment)
             self.assertIn('effortMap: {"minimal": "none"}', fragment)
             self.assertNotIn("qwen3", fragment)
+
+    def test_carried_qwen4_template_survives_successor_candidate_audit(self):
+        root, _, source, _, _, _ = self.stage_qwen4()
+        self.promote_qwen4(root, source)
+        self.mirror_predecessor(root, source)
+        atomic_write(source / "NINFER_RELEASE_NOTES.md", "# Qualified predecessor fixture\n")
+        manifest = self.load(source / "manifest.json")
+        manifest["qualification"]["runtime_release_eligible"] = True
+        self.save(source / "manifest.json", {**manifest, "status": "ready"})
+        qualification = source / "qualification.json"
+        self.save(qualification, {**self.load(qualification), "status": "runtime-release-eligible"})
+        release = "v0.21.1"
+        target = root / "releases" / release
+        atomic_write(target / "NINFER_RELEASE_NOTES.md", "# Client-only successor\n")
+        descriptor = ROOT / "releases/v0.21.0/qualification/client-components.json"
+        result = self.stage(root, descriptor, source_release=source.name,
+                            dependency_args=["--release", release, "--prepared-draft"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotEqual(self.load(target / "manifest.json")["components"]["omp"]["upstream_tag"],
+                            manifest["components"]["omp"]["upstream_tag"])
+        result = self.release_tool(root, release, "receipt_audit", "--phase", "lane-stage",
+                                   "--prune-unbound", "--as-of", "2026-12-05")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.release_tool(root, release, "rebind_release", "--draft")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.release_tool(root, release, "verify_release", "--json")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        audit = self.load(target / "qualification/receipt-audit.json")
+        row = next(row for row in audit["files"] if row["file"] == LANE_TEMPLATE)
+        self.assertEqual(row["disposition"], "kept")
+        self.assertEqual((target / LANE_TEMPLATE).read_bytes(), (source / LANE_TEMPLATE).read_bytes())
+
+    def test_model_change_cannot_enter_admission_without_a_comparison_card(self):
+        from aggregate_qualification import admit, aggregate
+        from release_plan import initial_plan
+
+        root, _, target, _, _, _ = self.stage_qwen4()
+        engine = self.load(target / "manifest.json")["components"]["ninfer"]
+        plan = initial_plan(root, target.name, recut=[
+            f"rtx5090-container={engine['release_tag']}@{engine['source_commit']}"])
+        plan_path = target / "plan.json"
+        self.save(plan_path, plan)
+        with self.assertRaisesRegex(ValueError, "model-change.*requires"):
+            admit(root, target.name, plan_path, {})
+        with self.assertRaisesRegex(ValueError, "model-change.*requires"):
+            aggregate(root, target.name, plan_path, {}, None)
+
+    def test_model_change_admits_only_a_passing_frozen_card_and_seal(self):
+        from aggregate_qualification import admit, aggregate
+        from release_plan import initial_plan
+        import test_quality_screen_model_change as fixture
+
+        root, source, target, _, _, _ = self.stage_qwen4()
+        gate = fixture.gate
+        evidence = root / "comparison"
+        evidence.mkdir()
+        comparison_path = evidence / "rtx5090-model-change-plan.json"
+        custody_path = evidence / "rtx5090-model-change-custody.json"
+        card_path = evidence / "rtx5090-model-change-card.json"
+        plan = fixture.plan()
+        manifest = self.load(target / "manifest.json")
+        engine = manifest["components"]["ninfer"]
+        profile = target / "profiles" / Path(manifest["product"]["profile"]).name
+        old_manifest = self.load(source / "manifest.json")
+        old_profile = source / "profiles" / Path(old_manifest["product"]["profile"]).name
+        plan.update(release=target.name, predecessor_manifest_sha256=gate.file_sha(source / "manifest.json"))
+        plan["subjects"]["incumbent"]["profile_sha256"] = gate.file_sha(old_profile)
+        plan["subjects"]["candidate"] = {
+            "model_id": manifest["runtime_identity"]["public_model_id"],
+            "model_artifact_sha256": manifest["components"]["model"]["artifact_sha256"],
+            "source_commit": engine["source_commit"], "image_reference": engine["oci_reference"],
+            "binary_sha256": engine["server_binary_sha256"], "profile_sha256": gate.file_sha(profile),
+            "config_sha256": manifest["runtime_identity"]["configuration_sha256"],
+        }
+        locations = {job: fixture.run_directory(evidence, plan, i, job, arm, kind)
+                     for i, (job, arm, kind) in enumerate(gate.JOBS)}
+
+        def write_card(comparison):
+            self.save(comparison_path, comparison)
+            plan_sha = gate.file_sha(comparison_path)
+            self.save(custody_path, {"schema_version": 1, "plan_sha256": plan_sha, "captures": {job: {
+                "hardware_id_sha256": comparison["hardware_id_sha256"],
+                "receipt_sha256": gate.file_sha(Path(run) / "harnesses/capture-screen/receipt.json"),
+                "server_sha256": gate.file_sha(Path(run) / "evidence/server.json"),
+            } for job, run in locations.items()}})
+            args = (comparison, plan_sha, locations, custody_path)
+            with patch.dict(gate.quality.PREREGISTRATION, bootstrap_resamples=11):
+                worksheet = gate.compare(*args)
+                card = gate.compare(*args, fixture.QualificationTests.review(worksheet))
+            self.save(card_path, gate.finite_json(card))
+            return card
+
+        passed = write_card(plan)
+        self.assertEqual(passed["verdict"], "pass")
+        plan_path = target / "plan.json"
+        self.save(plan_path, initial_plan(root, target.name, recut=[
+            f"rtx5090-container={engine['release_tag']}@{engine['source_commit']}"],
+            decisions=[f"rtx5090-model-change-plan:scope:{gate.file_sha(comparison_path)}"]))
+        admission = (root, target.name, plan_path, {})
+        original = {path: path.read_bytes() for path in (comparison_path, custody_path, card_path)}
+        qualified = target / "qualification.json"
+        unadmitted_qualification = qualified.read_bytes()
+
+        def refuse(message):
+            with self.assertRaisesRegex(ValueError, message):
+                admit(*admission, model_change=evidence)
+            self.assertEqual(qualified.read_bytes(), unadmitted_qualification)
+
+        diagnostic = write_card({**plan, "phase": "bring-up"})
+        self.assertEqual(diagnostic["verdict"], "diagnostic")
+        self.assertIs(diagnostic["comparison_passed"], True)
+        refuse("requires a passing release-qualification card")
+        receipt = Path(locations["B_determinism"]) / "harnesses/capture-screen/receipt.json"
+        responses = receipt.parent / "quality/responses.jsonl"
+        first, _, rest = responses.read_bytes().partition(b"\n")
+        row = json.loads(first)
+        row["content"] += " nondeterministic"
+        atomic_write(responses, json.dumps(row).encode() + b"\n" + rest)
+        receipt_document = self.load(receipt)
+        receipt_document["files_sha256"][responses.name] = gate.file_sha(responses)
+        self.save(receipt, receipt_document)
+        failed = write_card(plan)
+        self.assertEqual(failed["verdict"], "fail")
+        refuse("requires a passing release-qualification card")
+
+        for path, data in original.items():
+            atomic_write(path, data)
+        custody = self.load(custody_path)
+        custody["captures"]["B1"]["hardware_id_sha256"] = "9" * 64
+        self.save(custody_path, custody)
+        self.save(card_path, {**self.load(card_path), "custody_sha256": gate.file_sha(custody_path)})
+        refuse("independently recorded GPU custody differs")
+        atomic_write(custody_path, original[custody_path])
+        sealed = json.loads(original[card_path])
+        sealed["candidate_seal"]["image_reference"] = "ghcr.io/alphastorm/ninfer-runtime@sha256:" + "8" * 64
+        self.save(card_path, sealed)
+        refuse("requires a candidate seal matching the measured release")
+        atomic_write(card_path, original[card_path])
+        admit(*admission, model_change=evidence)
+        result = self.release_tool(root, target.name, "rebind_release", "--draft")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        publication, runtime_inputs = self.qwen4_publication_fixture(root, source, engine)
+        aggregate(*admission, publication, runtime_inputs=runtime_inputs)
+        result = self.release_tool(root, target.name, "rebind_release", "--draft")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.release_tool(root, target.name, "verify_release", "--json")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIs(self.load(target / "manifest.json")["qualification"]["runtime_release_eligible"], True)
+        for path, data in original.items():
+            self.assertEqual((target / "qualification" / path.name).read_bytes(), data)
+
+        # The independent profile bytes can change without changing any launch argument or
+        # configuration identity. Neither composition nor verification may accept that drift.
+        atomic_write(profile, profile.read_bytes() + b"\n")
+        with self.assertRaisesRegex(ValueError, "deployment profile differs from the release"):
+            aggregate(*admission, publication, runtime_inputs=runtime_inputs)
+        result = self.release_tool(root, target.name, "verify_release", "--json")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(any("deployment profile differs from the release" in error
+                            for error in json.loads(result.stdout)["errors"]), result.stdout)
+
+    def qwen4_publication_fixture(self, root, source, engine):
+        """Rebind the published receipt shapes to the staged synthetic component."""
+        source = source / "qualification"
+        old = self.load(source / "runtime-publication.json")
+        base = self.load(source / "runtime-artifacts.json")
+        binary_name = engine["binary_archive_url"].rsplit("/", 1)[-1]
+        publication = root / "runtime-publication.json"
+        self.save(publication, {**old, "source_commit": engine["source_commit"], "binary_asset": binary_name,
+                                "release_tag": engine["release_tag"], "runtime_release_tag": engine["runtime_receipt_release"],
+                                "image_reference": engine["oci_reference"], "image_digest": engine["oci_manifest_digest"],
+                                "binary_sha256": engine["binary_archive_sha256"]})
+        runtime_inputs = {key: root / (f"runtime-{key.replace('_', '-')}.json")
+                          for key in ("artifacts", "build_identity", "rc")}
+        build_path = runtime_inputs["build_identity"]
+        build = self.load(source / build_path.name)
+        build.update(patch_stack_sha=engine["source_commit"], upstream_base_sha=engine["upstream_commit"])
+        build["binaries"]["ninfer-serve"] = engine["server_binary_sha256"]
+        self.save(build_path, build)
+        self.save(runtime_inputs["rc"], {**self.load(source / "runtime-rc.json"), "source_commit": engine["source_commit"]})
+        download = engine["repository"] + "/releases/download/"
+        receipt_url = f"{download}{engine['runtime_receipt_release']}/ninfer-runtime-image-{engine['release_tag']}.json"
+        assets = [row for row in base["assets"] if row["asset"] == "ninfer-runtime-base.json"]
+        for url, digest, size in (
+            (engine["binary_archive_url"], engine["binary_archive_sha256"], engine["binary_archive_bytes"]),
+            (engine["sbom_url"], engine["sbom_sha256"], 1),
+            (engine["source_archive_url"], engine["source_archive_sha256"], engine["source_archive_bytes"]),
+            (engine["binary_archive_url"].removesuffix(".tar.gz") + ".SHA256SUMS", engine["checksums_sha256"], 1),
+            (receipt_url, hashlib.sha256(publication.read_bytes()).hexdigest(), publication.stat().st_size),
+        ):
+            tag, name = url.removeprefix(download).split("/", 1)
+            assets.append({"url": url, "release": tag, "asset": name, "sha256": digest, "bytes": size,
+                           "public_api_size_digest_match": True, "local_mirror_match": True, "anonymous_download_match": True})
+        base.update(source_commit=engine["source_commit"], image_digest=engine["oci_manifest_digest"],
+                    packaged_server_sha256=engine["server_binary_sha256"], assets=assets,
+                    package_files_sha256={binary_name.removesuffix(".tar.gz") + "/" + name: digest
+                                          for name, digest in (
+                                              ("build-identity.json", hashlib.sha256(build_path.read_bytes()).hexdigest()),
+                                              ("bin/ninfer-serve", engine["server_binary_sha256"]))})
+        self.save(runtime_inputs["artifacts"], base)
+        return publication, runtime_inputs
 
     @staticmethod
     def load(path: Path) -> dict:

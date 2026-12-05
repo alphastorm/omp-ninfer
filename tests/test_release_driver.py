@@ -30,7 +30,7 @@ assert SPEC is not None and SPEC.loader is not None
 DRIVER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DRIVER)
 from release_io import atomic_write, atomic_write_json
-from verify_release import PROVENANCE_CLAIM_RE
+from verify_release import MODEL_CHANGE_FILES, MODEL_CHANGE_PLAN_ID, PROVENANCE_CLAIM_RE
 
 TOOLS = ("stage_release.py", "aggregate_qualification.py", "bind_native_variant.py",
          "rebind_release.py", "receipt_audit.py", "retarget_guide.py", "verify_release.py",
@@ -248,6 +248,8 @@ class ReleaseDriverTests(unittest.TestCase):
                       "provenance_claim_errors, unchanged_native_variant, run\n"
                       "import sys\n"
                       f"if __name__ == '__main__': run({name!r}, sys.argv[1:])\n")
+            if name == "verify_release.py":
+                source += f"MODEL_CHANGE_PLAN_ID = {MODEL_CHANGE_PLAN_ID!r}\nMODEL_CHANGE_FILES = {MODEL_CHANGE_FILES!r}\n"
             atomic_write(self.root / "scripts" / name, source)
         atomic_write(self.root / ".gitignore", ".release-state/\n__pycache__/\n")
         atomic_write(self.root / "docs" / "QUICKSTART.md", "# Guide\n" + PREDECESSOR + "\n")
@@ -333,9 +335,9 @@ class ReleaseDriverTests(unittest.TestCase):
         atomic_write_json(self.private / "windows" / "window-state.json", state)
         return state
 
-    def runtime_handoff(self) -> tuple[Path, dict]:
+    def runtime_handoff(self, *, family: str = "qwen38") -> tuple[Path, dict]:
         self.plan["components"][0].update(disposition="recut",
-                                           release_tag="v3.0.0-qwen38-5090-beta.1",
+                                           release_tag=f"v3.0.0-{family}-5090-beta.1",
                                            source_commit="9" * 40)
         atomic_write_json(self.root / "releases" / RELEASE / "plan.json", self.plan)
         self.git("add", "--", f"releases/{RELEASE}/plan.json")
@@ -1501,6 +1503,25 @@ class ReleaseDriverTests(unittest.TestCase):
         directory, _ = self.runtime_handoff()
         result = self.invoke("candidate", "--no-suite", "--runtime-handoff", str(directory), success=False)
         self.assertIn("--runtime-artifacts", result.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_qwen4_runtime_handoff_cannot_drop_the_independent_comparison(self) -> None:
+        predecessor = self.root / "releases" / PREDECESSOR / "manifest.json"
+        atomic_write_json(predecessor, {**self.previous, "runtime_identity": {"public_model_id": "q38-ninfer"}})
+        self.git("add", "--", predecessor.relative_to(self.root).as_posix())
+        self.git("commit", "-qm", "test(release): identify incumbent model")
+        directory, handoff = self.runtime_handoff(family="qwen4")
+        runtime = [value for name, path in self.runtime_inputs().items()
+                   for value in ("--" + name.replace("_", "-"), str(path))]
+        args = ("--no-suite", "--runtime-handoff", str(directory), *runtime)
+        absent = self.invoke("candidate", *args, success=False)
+        self.assertIn("missing private input: --model-change", absent.stderr)
+        card = directory / MODEL_CHANGE_FILES["card"]
+        atomic_write_json(card, {"artifact_type": "omp_ninfer_model_change_card"})
+        handoff["files"][card.name] = {"bytes": card.stat().st_size, "sha256": DRIVER.file_sha(card)}
+        atomic_write_json(directory / "handoff.json", handoff)
+        partial = self.invoke("candidate", *args, success=False)
+        self.assertIn("must bind the comparison plan, custody and card", partial.stderr)
         self.assertEqual(self.calls(), [])
 
     def test_carried_runtime_refuses_new_component_evidence(self) -> None:

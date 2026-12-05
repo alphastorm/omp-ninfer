@@ -201,8 +201,29 @@ def derive_admission(root: Path, release: str, bundle: Bundle,
     return result
 
 
+def model_change_outputs(inputs: Inputs, root: Path, release: str, manifest: dict, previous: dict,
+                         plan: dict, qualification: dict, directory: Path | None) -> dict[Path, bytes]:
+    if not verifier.requires_model_change(manifest, previous):
+        require(directory is None, "arguments", "/model-change", "requires a Qwen4 model-change release")
+        return {}
+    if directory is None:
+        proof = verifier.bound_model_change(root, release, qualification, inputs.read)
+    else:
+        proof = {role: inputs.read(directory / name) for role, name in verifier.MODEL_CHANGE_FILES.items()}
+    verifier.check_model_change(root, manifest, previous, plan, proof, inputs.read)
+    pending = {}
+    for role, name in verifier.MODEL_CHANGE_FILES.items():
+        path = Path("releases") / release / "qualification" / name
+        data = proof[role]
+        public_scan(decode(data, path), path)
+        qualification["observed_gates"][f"rtx5090_model_change_{role}"] = binding(path, data)
+        pending[path] = data
+    return pending
+
+
 def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[str, Path],
-                  assets: dict[str, Path] | None = None) -> tuple[dict[Path, bytes], Inputs, dict[str, Any]]:
+                  assets: dict[str, Path] | None = None, *,
+                  model_change: Path | None = None) -> tuple[dict[Path, bytes], Inputs, dict[str, Any]]:
     """Authenticate portable inputs before the binder changes component rows."""
     require(verifier.GA_PRODUCT_RELEASE_RE.fullmatch(release), "arguments", "/release", "expected a GA release")
     inputs = Inputs()
@@ -218,6 +239,12 @@ def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[s
             and plan.get("schema_version") == 1 and plan.get("release") == release
             and previous is not None and plan.get("predecessor") == previous["release"],
             plan_path, "/", "wrong release plan or predecessor")
+    output_q = {**q, "observed_gates": q["observed_gates"].copy()}
+    pending = model_change_outputs(inputs, root, release, manifest, previous, plan, output_q, model_change)
+    # This scope decision is the frozen comparison plan, supplied by the runtime handoff,
+    # not by native bundles. Its bytes and release binding have already been checked above.
+    native_decision_plan = ({**plan, "decisions": [item for item in plan["decisions"]
+                             if item["id"] != verifier.MODEL_CHANGE_PLAN_ID]} if pending else plan)
     components = field(plan, "components", list, plan_path)
     native = [item for item in components if item.get("id") in binder.LANE_VARIANTS.values()]
     recut = [item["id"].split("-")[0] for item in native if item.get("disposition") == "recut"]
@@ -226,9 +253,11 @@ def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[s
     if not recut:
         require(not assets, "arguments", "/asset", "carried lanes cannot accept external package assets")
         dispositions(root, release, manifest, plan)
-        bound_decisions(inputs, root, release, plan, q)
+        bound_decisions(inputs, root, release, native_decision_plan, q)
+        if pending:
+            pending[base / "qualification.json"] = json_bytes(output_q)
         inputs.check()
-        return {}, inputs, {"schema": 1, "lanes": {}}
+        return pending, inputs, {"schema": 1, "lanes": {}}
     projected = deepcopy(manifest)
     rows = native_rows(projected, base / "manifest.json")
     bundles = {}
@@ -261,11 +290,9 @@ def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[s
     dispositions(root, release, projected, plan)
     if bundles:
         source_identity(bundles, projected, previous, projected["components"]["ninfer"]["upstream_commit"])
-    pending = {}
-    output_q = deepcopy(q)
     decision_order = {"native-speed-decision": 0, "native-identity-decision": 1,
                       "slow-first-request-parity-waiver-class": 2}
-    planned_decisions = list(enumerate(field(plan, "decisions", list, plan_path)))
+    planned_decisions = list(enumerate(field(native_decision_plan, "decisions", list, plan_path)))
     for index, item in sorted(planned_decisions, key=lambda pair: decision_order.get(pair[1].get("id"), 3)):
         if item.get("kind") == "component-cut":
             continue  # Bound by the plan and checked by the cut step; never a bundle member or release file.
@@ -990,8 +1017,11 @@ def plan_outputs(root: Path, release: str, plan_path: Path, directories: dict[st
     q = inputs.load(root / base / "qualification.json")
     compatibility = inputs.load(root / base / "compatibility.json")
     plan = inputs.load(plan_path)
-    bundles, decisions = load_bundles(root, release, plan, manifest, q, directories, inputs, assets)
     rows, recut, previous = dispositions(root, release, manifest, plan)
+    if verifier.requires_model_change(manifest, previous):
+        verifier.check_model_change(root, manifest, previous, plan,
+                                    verifier.bound_model_change(root, release, q, inputs.read), inputs.read)
+    bundles, decisions = load_bundles(root, release, plan, manifest, q, directories, inputs, assets)
     inputs.load(root / "releases" / previous["release"] / "manifest.json")
     require(manifest.get("status") == "draft" and manifest["publication"].get("authorized") is False
             and manifest["publication"].get("external_installation_qualified") is False,
@@ -1216,8 +1246,9 @@ def aggregate(root: Path, release: str, plan: Path, bundles: dict[str, Path],
 
 
 def admit(root: Path, release: str, plan: Path, bundles: dict[str, Path],
-          *, check: bool = False, assets: dict[str, Path] | None = None) -> dict[str, Any]:
-    pending, inputs, result = admit_outputs(root, release, plan, bundles, assets)
+          *, check: bool = False, assets: dict[str, Path] | None = None,
+          model_change: Path | None = None) -> dict[str, Any]:
+    pending, inputs, result = admit_outputs(root, release, plan, bundles, assets, model_change=model_change)
     changed = [path for path, data in pending.items()
                if not (root / path).is_file() or (root / path).read_bytes() != data]
     if check:
@@ -1239,7 +1270,10 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--bundle", action="append", default=[], metavar="LANE=DIRECTORY")
         command.add_argument("--asset", action="append", default=[], metavar="ROLE=FILE")
         command.add_argument("--check", action="store_true")
-        if name == "compose":
+        if name == "admit":
+            command.add_argument("--model-change", type=Path,
+                                 help="directory containing the model-change plan, independent custody and final card")
+        else:
             command.add_argument("--runtime-publication", type=Path)
             for option in ("artifacts", "build-identity", "rc", "base"):
                 command.add_argument("--runtime-" + option, type=Path)
@@ -1248,7 +1282,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "admit":
             result = admit(ROOT, args.release, args.plan, assignments(args.bundle, "bundle"),
-                           check=args.check, assets=assignments(args.asset, "asset"))
+                           check=args.check, assets=assignments(args.asset, "asset"), model_change=args.model_change)
         else:
             changed = aggregate(ROOT, args.release, args.plan, assignments(args.bundle, "bundle"),
                                 args.runtime_publication, check=args.check, assets=assignments(args.asset, "asset"),
@@ -1258,7 +1292,8 @@ def main(argv: list[str] | None = None) -> int:
                                     if getattr(args, "runtime_" + name) is not None})
             result = {"release": args.release, "status": "checked" if args.check else "aggregated",
                       "changed": changed, "publication_authorized": False}
-    except (BundleError, OSError, ValueError, KeyError, TypeError, IndexError, subprocess.CalledProcessError) as error:
+    except (BundleError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError,
+            subprocess.CalledProcessError) as error:
         print(f"aggregate refused: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result))

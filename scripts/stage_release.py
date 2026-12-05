@@ -79,6 +79,7 @@ from verify_release import (
     client_pin_locations,
     effective_native_model,
     load_json,
+    requires_model_change,
     validate_dependency_sbom,
     validate_model_component,
     lane_template_errors,
@@ -336,11 +337,13 @@ def main() -> int:
     runtime_version = args.release_tag.split("-", 1)[0]
     family = "qwen4" if "-qwen4-5090-" in args.release_tag else "qwen38"
     lane = None
+    lane_bytes = None
     if family == "qwen4" or args.lane_template:
         path = args.lane_template or src_dir / LANE_TEMPLATE
         if not path.is_file() or family != "qwen4":
             parser.error("a Qwen4 component and its --lane-template must be staged together")
-        lane = load_json(path)
+        lane_bytes = path.read_bytes()
+        lane = json.loads(lane_bytes)
         if errors := lane_template_errors(lane):
             parser.error("; ".join(errors))
         if (args.profile_template_dir or any(v is not None for v in
@@ -511,8 +514,8 @@ def main() -> int:
 
     # 1. Copy the tree.
     shutil.copytree(src_dir, dst_dir, dirs_exist_ok=bool(prepared))
-    if lane is not None:
-        save_profile(dst_dir / LANE_TEMPLATE, lane)
+    if args.lane_template is not None:
+        (dst_dir / LANE_TEMPLATE).write_bytes(lane_bytes)
     if "NINFER_RELEASE_NOTES.md" in prepared:
         (dst_dir / "NINFER_RELEASE_NOTES.md").write_bytes(prepared["NINFER_RELEASE_NOTES.md"])
     # A predecessor audit describes its staged bytes, not this successor's mutations.
@@ -582,6 +585,9 @@ def main() -> int:
     # gated on a fresh composed acceptance against the published component.
     manifest["status"] = "draft"
     manifest["qualification"]["external_installation_passed"] = False
+    model_comparison_pending = requires_model_change(manifest, source_manifest)
+    if model_comparison_pending:
+        manifest["qualification"]["runtime_release_eligible"] = False
     manifest["publication"]["blockers"] = [
         f"external-installation acceptance has not been rerun against the published "
         f"{args.release_tag} component and runtime image {args.image_digest[7:15]}; the "
@@ -708,6 +714,11 @@ def main() -> int:
     behavioral = composition["behavioral_qualification"]
     behavioral["source_commit"] = args.source_commit
     behavioral["server_binary_sha256"] = args.binary_sha
+    if lane_bytes is not None:
+        behavioral["lane_template"] = {"repository_path": f"releases/{args.release}/{LANE_TEMPLATE}",
+                                       "sha256": hashlib.sha256(lane_bytes).hexdigest()}
+    else:
+        behavioral.pop("lane_template", None)
     packaging = composition["local_release_packaging"]
     packaging.update({
         "release_source_commit": args.source_commit,
@@ -749,6 +760,8 @@ def main() -> int:
         for field in ("anonymous_pull_verified", "anonymous_assets_verified", "checksums_verified",
                       "build_route_note", "anonymous_pull_evidence_source", "publication_receipt"):
             packaging.pop(field, None)
+    if model_comparison_pending:
+        qualification["status"] = "pending"
     dump(qual_path, qualification)
     if manifest["components"]["omp"].get("distribution_kind") == "upstream-release":
         compatibility = load(compat_path)
