@@ -369,6 +369,20 @@ class RetargetGuideTest(unittest.TestCase):
         self.append(f"\nInstall {OLD} now.\n")
         self.assert_refuses("c")
 
+    def test_acceptance_evidence_link_is_history_not_a_current_instruction(self) -> None:
+        # Two releases after the guide gained this section, its link names the release two back;
+        # like the other evidence links, it advances one release instead of being refused.
+        self.write_prior()
+        text = (route_guide() + "\n## Acceptance evidence\n\n"
+                "See the [qualification summary](../releases/v0.19.0/qualification.json) for this release.\n")
+        atomic_write(self.guide, text)
+        self.assertTrue(self.run_retarget())
+        self.assertIn(f"[qualification summary](../releases/{OLD}/qualification.json)",
+                      self.guide.read_text(encoding="utf-8"))
+        self.assertFalse(self.run_retarget())
+        self.append(f"\nInstall {OLD} now.\n")
+        self.assert_refuses("c")
+
     def test_completed_guide_resolves_current_and_rollback_occurrences_individually(self) -> None:
         prior = self.write_prior()
         prior_tag = prior["components"]["ninfer"]["release_tag"]
