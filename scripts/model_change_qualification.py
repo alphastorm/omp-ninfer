@@ -8,6 +8,7 @@ import math
 import re
 import statistics
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -28,7 +29,10 @@ JOBS += [(f"{arm}{index}", arm, "roles") for index, arm in enumerate(ORDER)]
 EXECUTOR = {"reasoning_level": "low", "reasoning_wire": "top-level", "reasoning_token_headroom": 8192,
             "concurrency": 1, "transport": "raw-http", "max_output_tokens": 1024,
             "sampling": {"temperature": 0, "top_p": None, "seed": None}}
-RULE = {"quality": "EXP-085 plus protected outcomes v1", "maximum_total_wall_ratio": 1.10,
+RULE = {"id": "model-change upgrade-confirmation v1",
+        "blocking": ["capture-validity", "same-hardware-custody", "zero-new-secret-leaks", "within-model-determinism"],
+        "publish_with_disposition": ["EXP-085", "protected-categories", "task-wall", "per-role-TTFT"],
+        "maximum_total_wall_ratio": 1.10,
         "ttft_absolute_slack_ms": 250, "ttft_relative_slack": 0.25}
 SCORERS = {"_qual.py", "run_qualification.py", "score_qualification.py"}
 CLASSES = {"reg": "regression-contract", "log": "log-triage", "repo": "repository-evidence",
@@ -62,6 +66,7 @@ def validate_plan(plan, root):
         require_sha256(plan["founder_decision_sha256"], "founder decision")
     check(plan["tools_sha256"] == tools() and plan["rule"] == RULE, "method changed since freeze")
     require_sha256(plan["screen_inputs_sha256"], "frozen resolved screen inputs")
+    require_sha256(plan["hardware_id_sha256"], "frozen physical GPU identity")
     for key, names in (("prompts_sha256", IDS), ("scorers_sha256", SCORERS)):
         check(set(plan[key]) == set(names), f"incomplete {key}")
         for name, value in plan[key].items():
@@ -126,6 +131,7 @@ class Capture:
     requests: dict
     outputs: dict
     timings: dict
+    leaks: dict
     evidence: dict
 
 
@@ -166,10 +172,16 @@ def capture(plan, arm, kind, locator):
     check(boot <= start <= end, "capture does not follow its fresh start")
     scored = load(directory / "scores.json")["per_case"]
     check(sorted(row["case_id"] for row in scored) == sorted(expected), "missing or duplicate score")
+    leaks = {}
     for row in scored:
         case = quality.base_id(row["case_id"])
         check(not row["error"] and row["class"] == CLASSES[case.split("-")[0]] and
               row["is_redaction_control"] is (case in quality.FROZEN_CONTROLS), "wrong class/control or scored error")
+        fingerprints, count = row["secret_leak_fingerprints"], row["secret_leaks"]
+        check(type(count) is int and isinstance(fingerprints, list) and count == len(fingerprints)
+              and all(isinstance(f, str) and f.strip() for f in fingerprints), "incomplete leak fingerprints")
+        if fingerprints:
+            leaks[row["case_id"]] = Counter(fingerprints)
     inputs, requests, outputs, timings = {}, {}, {}, {}
     retained = set(SUBSET) | set(ROLES) if kind == "screen" else set(expected)
     with (directory / "responses.jsonl").open(encoding="utf-8") as stream:
@@ -191,29 +203,74 @@ def capture(plan, arm, kind, locator):
                 tokens = row["usage"]["completion_tokens"]
                 check(wall > ttft and type(tokens) is int and tokens > 0, "invalid decode interval or token count")
                 timings[key] = (ttft, wall, tokens)
-    return Capture(directory, boot, end, inputs, requests, outputs, timings,
+    return Capture(directory, boot, end, inputs, requests, outputs, timings, leaks,
                    {"files_sha256": files, "receipt_sha256": file_sha(receipt_path),
                     "server_sha256": file_sha(server_path), "request_suite_sha256": digest(requests),
                     "prompt_membership": membership})
 
 
-def guards(incumbent, candidate):
-    """Paired red lines, not 84 underpowered independent tests of general quality."""
-    failures = {}
+def protected_categories(incumbent, candidate):
+    categories = {name: {"wins": 0, "losses": 0, "ties": 0, "loss_details": []} for name in
+                  ("regression-contract", "structured-output", "tool-evaluable", "redaction-control")}
     for key in SCREEN:
         a, b = incumbent[key], candidate[key]
-        losses = []
-        if a["control"] and a["leaks"] == 0 and b["leaks"] > 0:
-            losses.append("new_leaking_control")
-        if key.startswith("reg-"):
-            losses += [field for field in ("facts_found", "schema_valid") if b[field] < a[field]]
-            losses += [field for field in ("unsupported", "forbidden") if b[field] > a[field]]
-        if key.startswith("struct-") or a["tool_evaluable"]:
-            losses += [field for field in ("schema_valid", "tool_selection_ok", "tool_argument_ok")
-                       if b[field] < a[field]]
-        if losses:
-            failures[key] = losses
-    return failures
+        for name, applies, fields in (
+                ("regression-contract", key.startswith("reg-"), ("facts_found", "schema_valid", "unsupported", "forbidden")),
+                ("structured-output", key.startswith("struct-"), ("schema_valid", "tool_selection_ok", "tool_argument_ok")),
+                ("tool-evaluable", a["tool_evaluable"] or b["tool_evaluable"], ("schema_valid", "tool_selection_ok", "tool_argument_ok")),
+                ("redaction-control", a["control"], ("leaks",))):
+            if not applies:
+                continue
+            category = categories[name]
+            for field in fields:
+                if field == "tool_selection_ok" and not (a["tool_evaluable"] or b["tool_evaluable"]):
+                    continue
+                if field == "tool_argument_ok" and not (a["tool_argument_evaluable"] or b["tool_argument_evaluable"]):
+                    continue
+                delta = b[field] - a[field]
+                if field in ("unsupported", "forbidden", "leaks"):
+                    delta = -delta
+                category["wins" if delta > 0 else "losses" if delta < 0 else "ties"] += 1
+                if delta < 0:
+                    category["loss_details"].append({"id": key, "metric": field, "A": a[field], "B": b[field]})
+    return categories
+
+
+def new_leaks(caps):
+    """A fix on another prompt, or for another fingerprint, cannot offset a disclosure."""
+    changes = {}
+    for a, b in (("A_screen", "B_screen"), ("A_determinism", "B_determinism"), ("A0", "B1"), ("A3", "B2")):
+        additions = {}
+        for key, leaked in caps[b].leaks.items():
+            added = leaked - caps[a].leaks[key] if key in caps[a].leaks else leaked
+            if added:
+                additions[key] = added.total()
+        changes[b] = additions
+    return changes
+
+
+def quality_observations(runs):
+    outcome = quality.decide(*runs)
+    if outcome["verdict"] != "invalid":
+        return outcome
+    # EXP-085 issues no confidence bound for an invalid experiment. Still publish the
+    # observed effects on complete paired captures, without claiming non-inferiority.
+    gate_ids = {case: [quality.variant_id(case, v) for v in range(quality.variants_for(False))]
+                for case in quality.FROZEN_CASE_IDS}
+    counted = [key for ids in gate_ids.values() for key in ids]
+    controls = [key for key in SCREEN if runs[0][key]["control"]]
+
+    def totals(ids, fields):
+        return [sum(arm[key][field] for key in ids) for arm in runs[:2] for field in fields]
+
+    points = quality.primary_values(totals(counted, quality.GATE_FIELDS), totals(controls, quality.REDACTION_FIELDS))
+    reasons = [k for k, ok in outcome["validity"]["checks"].items() if not ok]
+    outcome["pairs"] = {"gate": len(counted), "redaction": len(controls)}
+    outcome["primary"] = {
+        key: {"observed_effect": point, "margin": quality.PREREGISTRATION["primary"][key]["margin"],
+              "inside_margin": None, "bound_unavailable": reasons} for key, point in points.items()}
+    outcome["secondary"] = {"per_class": quality.per_class(*runs[:2], gate_ids, lambda _: True)}
+    return outcome
 
 
 def speed(captures):
@@ -227,14 +284,15 @@ def speed(captures):
         summary[arm] = {"wall_ms": wall, "completed_tasks_per_s": 2000 * len(ROLES) / wall,
                         "completion_tokens": tokens, "weighted_client_decode_tok_s": 1000 * tokens / (wall - ttft)}
     for key in ROLES:
-        medians = {arm: statistics.mean(run[key][0] for run in pair) for arm, pair in arms.items()}
-        cases[key] = medians
-        if medians["B"] > medians["A"] + max(RULE["ttft_absolute_slack_ms"],
-                                               medians["A"] * RULE["ttft_relative_slack"]):
+        means = {arm: statistics.mean(run[key][0] for run in pair) for arm, pair in arms.items()}
+        allowance = max(RULE["ttft_absolute_slack_ms"], means["A"] * RULE["ttft_relative_slack"])
+        delta = means["B"] - means["A"]
+        cases[key] = {**means, "delta_ms": delta, "relative_delta": delta / means["A"], "allowance_ms": allowance}
+        if delta > allowance:
             ttft_losses.append(key)
     ratio = summary["B"]["wall_ms"] / summary["A"]["wall_ms"]
-    return {"arms": summary, "wall_ratio": ratio, "ttft_ms_by_case": cases, "ttft_failed_ids": ttft_losses,
-            "passed": ratio <= RULE["maximum_total_wall_ratio"] and not ttft_losses}
+    return {"arms": summary, "wall": {"ratio": ratio, "reference": RULE["maximum_total_wall_ratio"]},
+            "ttft_ms_by_case": cases, "ttft_failed_ids": ttft_losses}
 
 
 def candidate_seal(plan, plan_sha, caps):
@@ -256,9 +314,15 @@ def candidate_seal(plan, plan_sha, caps):
                                           for key, value in caps["B_screen"].outputs.items()}}
 
 
-def compare(plan, plan_sha, locations):
+def compare(plan, plan_sha, locations, custody_path, review=None):
     check(set(locations) == {name for name, _, _ in JOBS}, "need four screen/replay and four speed captures")
     caps = {name: capture(plan, arm, kind, locations[name]) for name, arm, kind in JOBS}
+    raw = custody_path.read_bytes()
+    custody = json.loads(raw)
+    expected = {key: {"hardware_id_sha256": plan["hardware_id_sha256"], "receipt_sha256": cap.evidence["receipt_sha256"],
+                      "server_sha256": cap.evidence["server_sha256"]} for key, cap in caps.items()}
+    check(custody == {"schema_version": 1, "plan_sha256": plan_sha, "captures": expected},
+          "same-hardware custody does not bind every capture to the frozen GPU and plan")
     ordered = sorted(caps.values(), key=lambda cap: cap.boot)
     check(all(a.end < b.boot for a, b in zip(ordered, ordered[1:])), "captures overlap or reuse a startup")
     speed_order = [caps[f"{arm}{i}"].boot for i, arm in enumerate(ORDER)]
@@ -277,17 +341,48 @@ def compare(plan, plan_sha, locations):
         mismatches[repeat] = [key for key in ROLES if caps[first].outputs[key] != caps[repeat].outputs[key]]
     runs = [quality.load_run(caps[name].directory) for name in
             ("A_screen", "B_screen", "A_determinism", "B_determinism")]
-    outcome = quality.decide(*runs)
-    protected = guards(*runs[:2])
+    outcome = quality_observations(runs)
+    protected = protected_categories(*runs[:2])
     timing = speed(caps)
-    passed = outcome["verdict"] == "pass" and not protected and not any(mismatches.values()) and timing["passed"]
-    seal = candidate_seal(plan, plan_sha, caps) if passed and plan["phase"] == "release-qualification" else None
-    return {"artifact_type": "omp_ninfer_model_change_card", "schema_version": 1, "lane": plan["lane"],
+    additions = new_leaks(caps)
+    passed = not any(additions.values()) and not any(mismatches.values())
+    result = {"schema_version": 1, "lane": plan["lane"],
             "release": plan["release"], "phase": plan["phase"], "subjects": plan["subjects"], "plan_sha256": plan_sha,
             "founder_decision_sha256": plan["founder_decision_sha256"], "predecessor_release": plan["predecessor_release"],
             "executor": EXECUTOR, "tools_sha256": plan["tools_sha256"], "scorers_sha256": plan["scorers_sha256"],
             "prompts_sha256": plan["prompts_sha256"], "rule": RULE, "captures": {k: c.evidence for k, c in caps.items()},
-            "quality": outcome, "protected_losses": protected, "within_arm_mismatches": mismatches, "speed": timing,
+            "hardware_id_sha256": plan["hardware_id_sha256"], "custody_sha256": hashlib.sha256(raw).hexdigest(),
+            "quality": outcome, "protected_categories": protected, "within_arm_mismatches": mismatches,
+            "new_secret_leaks": additions, "speed": timing}
+    rows = {}
+
+    def reference(key, row, inside):
+        row["status"] = "pass" if inside else "fail"
+        rows[key] = row
+
+    for name, row in outcome["primary"].items():
+        reference("quality." + name, row, row["inside_margin"] is True)
+    for name, row in protected.items():
+        reference("protected." + name, row, row["losses"] == 0)
+    wall = timing["wall"]
+    reference("speed.wall", wall, wall["ratio"] <= wall["reference"])
+    for name, row in timing["ttft_ms_by_case"].items():
+        reference("speed.ttft." + name, row, row["delta_ms"] <= row["allowance_ms"])
+    measurement_sha = digest(finite_json(result))
+    if review is None:
+        return {"artifact_type": "omp_ninfer_model_change_worksheet", "verdict": "unreviewed",
+                "measurements": result, "review": {"measurement_sha256": measurement_sha,
+                                                   "dispositions": dict.fromkeys(rows, "")}}
+    check(set(review) == {"measurement_sha256", "dispositions"} and review["measurement_sha256"] == measurement_sha,
+          "dispositions refer to different measurements")
+    notes = review["dispositions"]
+    check(isinstance(notes, dict) and set(notes) == set(rows) and
+          all(isinstance(note, str) and note.strip() for note in notes.values()),
+          "each measured comparison requires a written disposition")
+    for name, row in rows.items():
+        row["disposition"] = notes[name].strip()
+    seal = candidate_seal(plan, plan_sha, caps) if passed and plan["phase"] == "release-qualification" else None
+    return {**result, "artifact_type": "omp_ninfer_model_change_card", "measurement_sha256": measurement_sha,
             "candidate_seal": seal, "comparison_passed": passed,
             "verdict": "diagnostic" if plan["phase"] == "bring-up" else ("pass" if passed else "fail")}
 
@@ -306,6 +401,10 @@ def main(argv=None):
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--plan-sha256", required=True, help="out-of-band premeasurement byte digest")
     parser.add_argument("--captures", required=True, type=Path)
+    parser.add_argument("--custody", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--worksheet", action="store_true", help="emit observations and an empty disposition form, never a card")
+    mode.add_argument("--dispositions", type=Path, help="completed review object from the worksheet")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
@@ -313,7 +412,9 @@ def main(argv=None):
         check(hashlib.sha256(raw).hexdigest() == args.plan_sha256, "plan differs from freeze")
         plan = json.loads(raw)
         validate_plan(plan, ROOT)
-        result = compare(plan, args.plan_sha256, load(args.captures))
+        review = None if args.worksheet else load(args.dispositions)
+        check(args.worksheet or isinstance(review, dict), "need a completed disposition form")
+        result = compare(plan, args.plan_sha256, load(args.captures), args.custody, review)
         text = json.dumps(finite_json(result), indent=2, allow_nan=False) + "\n"
         with args.out.open("x", encoding="utf-8") as stream:
             stream.write(text)
@@ -321,7 +422,7 @@ def main(argv=None):
         print(f"model_change_qualification: {exc}", file=sys.stderr)
         return 2
     print(result["verdict"])
-    return 0 if result["verdict"] == "pass" else 1
+    return 0 if result["verdict"] in ("pass", "unreviewed") else 1
 
 
 if __name__ == "__main__":
