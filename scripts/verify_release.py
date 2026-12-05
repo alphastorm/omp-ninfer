@@ -2200,6 +2200,8 @@ def lane_template_errors(lane: dict) -> list[str]:
                 f"RTX 5090 template requires positive {flag}", errors)
     require(argument_value(args, "--spec") == "dflash2" and "--kv-dtype" in seen
             and "--host-cache-capacity" in seen, "RTX 5090 template must bind backend, KV and host context", errors)
+    require(argument_value(args, "--ple-placement") == "host",
+            "Qwen4 requires explicit Host PLE placement; a Disk fallback is not qualified", errors)
     require(lane.get("family") == "qwen4" and lane.get("public_model_id") == "q4-ninfer",
             "RTX 5090 template must name qwen4 and q4-ninfer", errors)
     component = lane.get("model")

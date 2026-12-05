@@ -546,7 +546,9 @@ class ManualTunnelScriptsTest(unittest.TestCase):
                         self.assertIn('"public_model_id": "q4-ninfer"', result.stdout)
                         self.assertIn("/models/qwen4_35b_a3b.ninfer", args)
                         self.assertIn(f"{(root / 'model.ninfer').resolve()}:/models/qwen4_35b_a3b.ninfer:ro", args)
-                        self.assertEqual(args[args.index("--memory") + 1], "40960m")
+                        cap = json.loads(state["profile"].read_text())["runtime_host"]["container_memory_mib"]
+                        for option in ("--memory", "--memory-swap"):
+                            self.assertEqual(args[args.index(option) + 1], f"{cap}m")
                         self.assertIn("--session-checkpoint-pressure-save", args)
                     else:
                         self.assertNotIn("--memory", args)

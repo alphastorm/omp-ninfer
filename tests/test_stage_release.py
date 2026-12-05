@@ -31,6 +31,16 @@ HISTORY_SPEC.loader.exec_module(HISTORY)
 
 
 class StageReleaseTests(unittest.TestCase):
+    def test_template_refuses_unqualified_ple_placement(self):
+        from verify_release import lane_template_errors
+        lane = self.load(ROOT / "profiles/rtx5090/qwen4.json")
+        self.assertEqual(lane_template_errors(lane), [])
+        index = lane["arguments"].index("--ple-placement")
+        for placement in (["--ple-placement", "auto"], ["--ple-placement", "disk"], []):
+            with self.subTest(placement=placement):
+                args = lane["arguments"][:index] + placement + lane["arguments"][index + 2:]
+                self.assertTrue(any("explicit Host PLE" in e for e in lane_template_errors({**lane, "arguments": args})))
+
     def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
         source, release = "v0.20.0", "v0.21.0"
         temporary = tempfile.TemporaryDirectory()

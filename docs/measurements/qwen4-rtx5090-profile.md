@@ -39,7 +39,9 @@ The engine accepts TOML followed by explicit CLI overrides. To avoid hashing one
 and serving another, this route uses **only the canonical CLI spellings**; there is no ambient
 TOML file, `--config` or shell expansion. The positional argument is the mounted model. The
 ordered `arguments` in the template supply tuning. `--context-capacity auto` selects the shared
-device context budget; `--host-cache-capacity 20GiB` selects the separate host context pool.
+device context budget; `--host-cache-capacity 4GiB` selects the separate host context pool.
+`--ple-placement host` (TOML `engine.ple_placement = "host"`) makes insufficient Host RAM
+a startup error, not a silent fallback to Disk.
 `--proposal-head full` follows the upstream Qwen4 example; it does not inherit the Qwen3.8
 optimized draft-head flag. The example's context/concurrency defaults are **not** product
 claims: qualification must exercise 131,072 tokens and two simultaneous requests.
@@ -67,17 +69,34 @@ replace a long-context measurement.
 
 ## Host and disk budgets
 
+**Every memory figure below is provisional until hardware bring-up (durability gate D4).**
+The target is the same **two independently retained 131,072-token sessions** as Qwen3.8,
+not retention of an arbitrary number of shorter sessions or a new concurrency claim.
+
+| Host context calculation | Two sessions, no shared prefix |
+| --- | --- |
+| Qwen3.8 BF16 KV | 131,072 tokens × ~64 KiB/token ≈ 8 GiB KV/session. Two need ~16 GiB, three ~24 GiB before state. The shipped 20,867.734375 MiB shared budget retains two; see EXP-041 for the two-session reuse measurement. |
+| Qwen4 FP8 KV + FP32 state | Ten QSA layers × 1,096 B/token = 10,960 B/token. One full session needs 1,436,549,120 B KV plus ~67 MiB for a state slot, including DFlash2's cyclic state. Two need ~2.81 GiB. A **4 GiB** host pool leaves ~1.19 GiB for allocator blocks, extra state and metadata. |
+
 | Resource | Planning floor and accounting |
 | --- | --- |
 | GPU | One 32 GiB RTX 5090. FP8 KV, FP32 linear state, 512 MiB planner headroom and PLE on the host. Measure the remaining device budget with vision and speculative decoding enabled. |
-| Container | **40 GiB** memory, no extra swap: 10.7 GiB NF4 PLE + 20 GiB host context + 0.25 GiB checkpoint staging leaves about 9 GiB for process, pinned transfers, media and driver allocations. |
-| Runtime host | **48 GiB visible** to Linux/WSL2: 40 GiB container + 8 GiB for the kernel, Docker and other host work. Allocate enough VM memory to reach the visible floor; do not count Windows RAM outside the VM. |
+| Container | **28 GiB cap**, no extra swap: 10.73 GiB NF4 PLE + 4 GiB host context + 0.25 GiB checkpoint staging leaves ~13 GiB. Allow 2 GiB for live media, 1 GiB for pinned transfers and ~10 GiB for process, driver, mapped-file working set and peak margin. |
+| Runtime host | Launch floor **30 GiB visible** to Linux (`MemTotal`); doctor requests 28 GiB available before starting the container. Configure WSL2 `memory=34GB`, allowing for kernel and Docker use. Even treating the machine's 48 GB as decimal, a 34 GiB VM leaves ~11.49 GB to Windows. Do not assign all physical RAM to WSL. |
 | Disk | **80 GiB** provisioning budget: 31.86 GiB model + 24 GiB checkpoint quota + 0.25 GiB staging leaves about 24 GiB for the pinned image, logs, metadata and margin. A retained prior model/store, builds and large evidence runs require additional space. |
 
-These are starting budgets, not evidence the two long sessions fit. Record peak RSS, actual
-context pools, checkpoint pressure/restore, GPU memory and free space on the candidate
-hardware before adopting them. Use a fresh release-specific host checkpoint directory;
-keep the predecessor's directory intact for rollback.
+**Admission is separate from peak use.** Upstream `src/models/qwen4/ple/placement.cpp`
+requires `MemAvailable − required_runtime ≥ pending_table + 8 GiB`: at cold start the
+10.73 GiB table needs at least **18.73 GiB available after the other planned allocations**.
+The 8 GiB is a reserve checked at admission, not another allocation to add to peak RSS.
+Neither VM size nor the Docker cap proves that this check will pass.
+
+At D4 record Windows free RAM, WSL `MemTotal`/`MemAvailable` at admission, actual PLE
+placement, context block and slot usage, cgroup memory peak and GPU memory. Fill both
+independent sessions; measure pressure saves and restart/restore with vision and DFlash2
+enabled. Revise the estimates if retention fails, the allocator falls short or either OS
+comes under pressure. Use a fresh release-specific checkpoint directory for this test;
+keep the predecessor's store intact for rollback.
 
 ## What the stock client sends
 
