@@ -11,11 +11,11 @@ The current release's client and runtime pins are in [Current positions](#curren
 
 ## Current positions
 
-| Upstream | Shipped in v0.20.0 | Watch head and date | Status |
+| Upstream | Shipped in v0.21.0 | Watch head and date | Status |
 | --- | --- | --- | --- |
-| `can1357/oh-my-pi` (client) | Unmodified upstream OMP 18.20.2, source `7c49c11aa5bbaf3f418406583096168ad5b8c6dc`, tree `bc176229265a781c3b502673566328bcb473466c`, release `445558988` | Latest published release source [`7c49c11a`](https://github.com/can1357/oh-my-pi/commit/7c49c11aa5bbaf3f418406583096168ad5b8c6dc) (2026-11-14; checked 2026-11-15) | Shipped; at the 2026-11-15 check the latest published release was the incorporated client. Qualified binding: `PASS 31/31 blocks on f9b95b82, 2026-11-17` ([binding](#v0200-runtime-and-client-binding)). |
-| `alphastorm/ninfer` (RTX 5090 container runtime) | `v0.7.0-qwen38-5090-beta.9`, engine source `ca4c39179921e85defa9141db5fff7c2b05d7136` | Upstream base `Neroued/ninfer` `master` `64d10fbf9f8e6bfc79ab0570b94674c5b9997929` | Shipped fork: fork `main` `8d0018ac` plus forks [#131](https://github.com/alphastorm/ninfer/pull/131)–[#135](https://github.com/alphastorm/ninfer/pull/135) and [#137](https://github.com/alphastorm/ninfer/pull/137) (tool-call delimiter recovery, chat-template split removal in line with upstream `77418cfec`, xgrammar `8e464812`); engine review residuals in [fork #138](https://github.com/alphastorm/ninfer/issues/138) ([v0.20.0 binding](#v0200-runtime-and-client-binding)). |
-| `alphastorm/ninfer` (RTX 4090 and RTX 3090 native Windows runtimes) | RTX 4090 `v0.8.0-qwen38-4090-beta.5`; RTX 3090 `v0.8.0-qwen38-3090-beta.5` (`tc` tensor-core verify build); both from source `ca4c39179921e85defa9141db5fff7c2b05d7136` | Upstream base `Neroued/ninfer` `master` `64d10fbf9f8e6bfc79ab0570b94674c5b9997929` | Shipped fork. Same source as the RTX 5090 runtime; both lanes include bounded pressure-save retries ([PR #122](https://github.com/alphastorm/ninfer/pull/122)) ([v0.20.0 binding](#v0200-runtime-and-client-binding)). |
+| `can1357/oh-my-pi` (client) | Unmodified upstream OMP 19.4.4, source `a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree `f83adc2b5f70f65be432be8fffb2fdc18a0bf31c`, release `469595507` | Latest published release source [`a9fcb2a5`](https://github.com/can1357/oh-my-pi/commit/a9fcb2a51bc7fc9f35796d872ade47c9298e114e) (2026-12-04; checked 2026-12-05) | Shipped; at the 2026-12-05 review the latest published release was the incorporated client. Qualified binding: `PASS 31/31 blocks on c35c05ed, 2026-12-05` ([binding](#v0210-client-only-composition)). |
+| `alphastorm/ninfer` (RTX 5090 container runtime) | `v0.7.0-qwen38-5090-beta.9`, engine source `ca4c39179921e85defa9141db5fff7c2b05d7136` | Upstream base `Neroued/ninfer` `master` `64d10fbf9f8e6bfc79ab0570b94674c5b9997929` | Shipped fork, carried unchanged from `v0.20.0`: fork `main` `8d0018ac` plus forks [#131](https://github.com/alphastorm/ninfer/pull/131)–[#135](https://github.com/alphastorm/ninfer/pull/135) and [#137](https://github.com/alphastorm/ninfer/pull/137) (tool-call delimiter recovery, chat-template split removal in line with upstream `77418cfec`, xgrammar `8e464812`); engine review residuals in [fork #138](https://github.com/alphastorm/ninfer/issues/138) ([v0.21.0 binding](#v0210-client-only-composition); [v0.20.0 binding](#v0200-runtime-and-client-binding)). |
+| `alphastorm/ninfer` (RTX 4090 and RTX 3090 native Windows runtimes) | RTX 4090 `v0.8.0-qwen38-4090-beta.5`; RTX 3090 `v0.8.0-qwen38-3090-beta.5` (`tc` tensor-core verify build); both from source `ca4c39179921e85defa9141db5fff7c2b05d7136` | Upstream base `Neroued/ninfer` `master` `64d10fbf9f8e6bfc79ab0570b94674c5b9997929` | Shipped fork, carried unchanged from `v0.20.0`. Same source as the RTX 5090 runtime; both lanes include bounded pressure-save retries ([PR #122](https://github.com/alphastorm/ninfer/pull/122)) ([v0.21.0 binding](#v0210-client-only-composition); [v0.20.0 binding](#v0200-runtime-and-client-binding)). |
 | `Neroued/ninfer` (engine watch) | Container and native merge base `64d10fbf` | `master` [`d9ad9dea4`](https://github.com/Neroued/ninfer/commit/d9ad9dea4cdbc64ec44b5b18704b46b5db2613dc) (2026-11-14; checked 2026-11-15, 352 commits after `64d10fbf`) | Watch. The selected xgrammar backport `8e464812` shipped in v0.20.0 ([fork #137](https://github.com/alphastorm/ninfer/pull/137)); wholesale re-port remains deferred behind the [adoption triggers](../ROADMAP.md#2026-11-15-qwen4-dense-adoption--deferred). [2026-11-15 watch](#2026-11-15-upstream-and-fork-watch). |
 | `Neroued/ninfer` (`Qwen4` readiness watch) | None | `master` `d9ad9dea4` (2026-11-14; checked 2026-11-15); historical `feat/qwen4-27b-ops` remains `e1874e94` (2026-10-29) | Research only. Dense `Qwen4` ops landed on master during 2026-11-11..14, but there is still no dense model layer, converter recipe or public `Qwen4` weights. `qwen4_exp` is Qwen3.8-Flash-Next MoE+PLE, not dense `Qwen4`. [2026-11-15 watch](#2026-11-15-upstream-and-fork-watch). |
 | `sergiuszm/ninfer-4090` (engine watch) | None | `rtx4090-port` [`7f47a622`](https://github.com/sergiuszm/ninfer-4090/commit/7f47a62282b8e9d3c3b03bd6750d0bfe37e9bb66) (2026-10-24); `catchup4b` `4a22fae7` (2026-10-31); both unchanged at 2026-11-15 census | Watch. Active `sm_89` reference; quoted tool-call delimiters merit a targeted parser correction, not wholesale permissive recovery. KV and prefill changes remain separately gated. [2026-11-15 watch](#2026-11-15-upstream-and-fork-watch). |
@@ -136,6 +136,50 @@ values and source-grounded field sets, not claimed live inference receipts.
 Everything below this heading is a dated record, preserved as published. Records are append-only:
 a new record is added and an old one is not edited. For what is true today, read the sections
 above and the [canonical facts](FACTS.md#current-release).
+
+## v0.21.0 client-only composition
+
+Published release **v0.21.0** (2026-12-05, [release notes](../releases/v0.21.0/NINFER_RELEASE_NOTES.md),
+superseding `v0.20.0`) updates unmodified upstream Oh My Pi from `18.20.2` to
+[`v19.4.4`](https://github.com/can1357/oh-my-pi/releases/tag/v19.4.4) (commit
+`a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree `f83adc2b5f70f65be432be8fffb2fdc18a0bf31c`,
+published upstream `2026-12-04T19:07:14Z`, release ID `469595507`; see
+[client setup](QUICKSTART.md#omp-18186-client)) while carrying all three `v0.20.0` GPU runtimes,
+the shared model container v3 `81f924d4`, and their serving configurations byte-identical at NInfer
+source `ca4c39179921e85defa9141db5fff7c2b05d7136` on upstream `Neroued/ninfer` master `64d10fbf`:
+RTX 5090 `v0.7.0-qwen38-5090-beta.9` (image `dc89893b`, server `06c73e98`, isolated host checkpoint
+directory `checkpoints-v021` mounted at `/checkpoints-v013`), native Windows RTX 4090
+`v0.8.0-qwen38-4090-beta.5` (package `89f14b7b`, server `61e24366`, public config `0851d979`), and
+native Windows RTX 3090 `v0.8.0-qwen38-3090-beta.5` (package `873bbba3`, server `2734d0e2`, public
+config `af98423f`).
+
+The [18.20.2→19.4.4 review](measurements/2026-12-05-omp-1944-client-upgrade-review.json)
+(`d1f32cc4`, [#203](https://github.com/alphastorm/omp-ninfer/pull/203), bound at
+[`client-components.json`](../releases/v0.21.0/qualification/client-components.json) `92375331`)
+covers 7,286 upstream commits across 18 stable releases (`18.20.2` through `19.4.4`) and exercises
+the published macOS arm64 executable against loopback stubs; the Darwin arm64 (`6a1e00c7`), Windows
+x64 (`1d45dcd2`), and Linux x64 (`4dd0a996`) binaries are pinned. The reviewed model fragments and
+`fail-closed.yml` are unchanged; shared cross-process client request limits depend on a reachable
+stock OMP daemon (without it, each client process enforces the limit on its own, as `18.20.2` always
+did), and system instructions and the advertised `read` tool changed.
+
+Fresh `2026-12-05` acceptance on frozen `omp-ninfer` candidate `c35c05ed` passed all five
+documented routes (`31/31` blocks), three stock `19.4.4` clients, the **437.007 s** RTX 5090 hold,
+both RTX 4090 (**538.745 s**) and RTX 3090 (**`1,469.7` s**) native campaigns, anonymous public
+installs ([RTX 4090](../releases/v0.21.0/acceptance/rtx4090-public-install.json) `ff512b3b` /
+[RTX 3090](../releases/v0.21.0/acceptance/rtx3090-public-install.json) `f95aeba4`), and independent
+restoration ([restoration](measurements/v0210-acceptance-restoration.json) `6bbfb514`; on RTX 3090:
+`0` HTTP `503` responses, `0` transient retries, `5` HTTP `200` fanout responses, `2` committed
+compactions, and `31.815 s` subagent / `20.924 s` session overlap). Acceptance does not separately
+prove shared queueing through the stock daemon. The closed product council
+(`CR-20261205T051912Z-1919cbfc-product`, guide candidate `1919cbfc`, followed by the two
+stock-19.4.4 acceptance-tooling fixes in
+[#211](https://github.com/alphastorm/omp-ninfer/pull/211) and
+[#213](https://github.com/alphastorm/omp-ninfer/pull/213) before acceptance, and the verifier link
+fix in [#214](https://github.com/alphastorm/omp-ninfer/pull/214) before tagging `6aa833ce`; deferred
+residuals in
+[#207](https://github.com/alphastorm/omp-ninfer/issues/207)–[#210](https://github.com/alphastorm/omp-ninfer/issues/210))
+binds [`review/runtime-ledger.json`](../releases/v0.21.0/review/runtime-ledger.json) (`c34f000a`).
 
 ## v0.20.0 runtime and client binding
 

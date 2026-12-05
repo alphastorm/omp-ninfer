@@ -9,13 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Mark v0.21.0 as the published release across the README, facts, roadmap, release history,
+  upstream watch, reference docs, site, and brand assets; front-door install links point to
+  `v0.21.0` and `docs/QUICKSTART.md` on `main`.
+
+## [0.21.0] - 2026-12-05
+
+### Changed
+
+- Compose v0.21.0 ([#204](https://github.com/alphastorm/omp-ninfer/pull/204)): update unmodified
+  stock Oh My Pi from `18.20.2` to `19.4.4` (`a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree
+  `f83adc2b5f70f65be432be8fffb2fdc18a0bf31c`, release `469595507`) on macOS arm64 (preview),
+  Windows x64, and Linux x64 (WSL2) while carrying all three `v0.20.0` GPU runtimes (`v0.7.0-qwen38-5090-beta.9`
+  with isolated host checkpoint store `checkpoints-v021` on kept profile `qwen38-5090-v0.13.0`,
+  native RTX 4090 `v0.8.0-qwen38-4090-beta.5`, and native RTX 3090 `v0.8.0-qwen38-3090-beta.5`, all
+  from NInfer source `ca4c3917`), shared model container v3 `81f924d4`, and their serving
+  configurations and reviewed client fragments unchanged. Shared cross-process client request limits
+  require a reachable stock OMP daemon (without it, each client process enforces the limit on its
+  own, as `18.20.2` always did), and system instructions and the advertised `read` tool changed.
+  Frozen candidate `c35c05eda9669ae773e7c37b7ae7f747b28db0c2` passed all five documented routes
+  (`31/31` blocks), all three stock `19.4.4` clients, both native post-route campaigns, anonymous
+  public installs, and independent restoration on 2026-12-05 without a waiver (`437.007 s` RTX 5090
+  hold, `538.745 s` RTX 4090 window, `1,469.7 s` RTX 3090 window; on RTX 3090: `0` HTTP `503`
+  responses, `0` transient retries, `5` HTTP `200` fanout responses, `2` committed compactions, and
+  `31.815 s` subagent / `20.924 s` session overlap; deferred product residuals in
+  [#207](https://github.com/alphastorm/omp-ninfer/issues/207)–[#210](https://github.com/alphastorm/omp-ninfer/issues/210)).
+  Full evidence is in the [release notes](releases/v0.21.0/NINFER_RELEASE_NOTES.md).
+- Add the host-free stock Oh My Pi `18.20.2`→`19.4.4` client upgrade review
+  ([`docs/measurements/2026-12-05-omp-1944-client-upgrade-review.json`](docs/measurements/2026-12-05-omp-1944-client-upgrade-review.json),
+  [#203](https://github.com/alphastorm/omp-ninfer/pull/203)).
 - Mark v0.20.0 as the published release across the README, facts, roadmap, release history,
   upstream watch, reference docs, site, and brand assets; front-door install links point to
-  `v0.20.0` and `docs/QUICKSTART.md` on `main`.
+  `v0.20.0` and `docs/QUICKSTART.md` on `main`
+  ([#201](https://github.com/alphastorm/omp-ninfer/pull/201)).
 - A native component cut's `--publish` needs the founder's recorded approval of that cut; with it,
   the release lead runs the publication. The native cutter header and `docs/RELEASES.md` say so;
   product publication and the RTX 5090 runtime cut are unchanged
   ([#200](https://github.com/alphastorm/omp-ninfer/pull/200)).
+
+### Fixed
+
+- Join the stock Oh My Pi client daemon before deleting isolated acceptance proof homes
+  ([#211](https://github.com/alphastorm/omp-ninfer/pull/211)).
+- Drop the parallel proof setting removed by stock Oh My Pi `19.4.4`
+  ([#213](https://github.com/alphastorm/omp-ninfer/pull/213)).
+- Accept the guide's acceptance evidence link location in the release verifier
+  ([#214](https://github.com/alphastorm/omp-ninfer/pull/214)).
 
 ## [0.20.0] - 2026-11-17
 
@@ -3494,7 +3533,8 @@ URLs ([receipt](releases/v0.5.1/acceptance/composed-external-installation.json))
 - Excluded secrets, private host identifiers, prompts, model output, and raw logs from support
   material.
 
-[Unreleased]: https://github.com/alphastorm/omp-ninfer/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/alphastorm/omp-ninfer/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/alphastorm/omp-ninfer/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/alphastorm/omp-ninfer/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/alphastorm/omp-ninfer/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/alphastorm/omp-ninfer/compare/v0.17.0...v0.18.0

@@ -25,9 +25,9 @@ program so contributors can see the state of play in one place.
 Oh My Pi (coding-agent client) → OMP NInfer (qualified appliance and release layer) → NInfer
 (inference engine) → Qwen3.8 27B (served model). Qualified on RTX 5090 · 4090 · 3090 over one shared
 Qwen3.8 27B model artifact at a 131,072-token context. Exact component, source, and profile
-identities for **v0.20.0** are in [canonical facts](FACTS.md#current-release), terms in the
-[glossary](FACTS.md#glossary), and throughput in
-[benchmarks](BENCHMARKS.md#current-qualified-results).
+identities for **v0.21.0** (GPU runtimes carried unchanged from `v0.20.0`) are in
+[canonical facts](FACTS.md#current-release), terms in the [glossary](FACTS.md#glossary), and
+throughput in [benchmarks](BENCHMARKS.md#current-qualified-results).
 
 | Lane | Speculative decoding | KV format | Requests in flight | Kernel paths that differ |
 | --- | --- | --- | --- | --- |

@@ -12,74 +12,71 @@ the exact combination.
 
 ## Current release
 
-`v0.20.0` (published 2026-11-17) is the GitHub `Latest` public release, superseding `v0.19.0`
-(2026-11-13).
+`v0.21.0` (published 2026-12-05) is the GitHub `Latest` public release, superseding `v0.20.0`
+(2026-11-17).
 
-- **Client:** Pins unmodified stock Oh My Pi 18.20.2 on macOS arm64, Windows x64, and Linux x64
-  ([client upgrade review](measurements/2026-11-16-omp-18202-client-upgrade-review.json)).
-- **All three runtimes:** Rebuilt from one NInfer source (`ca4c3917`): RTX 5090 container
-  `v0.7.0-qwen38-5090-beta.9`, RTX 4090 native `v0.8.0-qwen38-4090-beta.5`, and RTX 3090 native
-  `v0.8.0-qwen38-3090-beta.5`. A tool call whose argument value contains a literal parameter tag
-  is recovered instead of returned as plain text (only on the opt-in unconstrained tool route;
-  stock Oh My Pi requests use the grammar-constrained route), warm-turn prefill no longer splits
-  at chat-template markers, and the vendored xgrammar takes upstream cache and token-boundary
-  fixes.
-- **RTX 4090 runtime:** Gains the bounded memory-pressure checkpoint saves
-  ([alphastorm/ninfer #122](https://github.com/alphastorm/ninfer/pull/122)) that the other lanes
-  already had. When a save triggered by memory pressure is refused for disk capacity, an I/O
-  outage, or a stale session checkpoint tag, the server gives up after six retries or 10
-  seconds and releases the session's continuation instead of holding new requests behind the
-  unsettled save. Checkpoint store-quota refusals (`--session-checkpoint-quota-mib`) settle on the
-  first refusal without retries.
-- **Saved sessions:** Checkpoints written by earlier releases are refused, so the first resumed
-  turn of each saved session prefills again from Oh My Pi's transcript.
-- **Model and configuration:** The shared Qwen3.8 27B model artifact and the reviewed model and
-  configuration fragments did not change.
+- **Client:** Updates unmodified stock Oh My Pi from `18.20.2` to `19.4.4` on macOS arm64 (preview),
+  Windows x64, and Linux x64 under WSL2
+  ([client upgrade review](measurements/2026-12-05-omp-1944-client-upgrade-review.json)). Shared
+  cross-process client request limits (`providers.maxInFlightRequests`) require a reachable stock
+  OMP daemon; without it, each client process enforces the configured limit on its own, as `18.20.2`
+  always did. System instructions and the advertised `read` tool changed.
+- **Runtimes, model, and serving configurations:** All three GPU runtimes (`v0.7.0-qwen38-5090-beta.9`,
+  `v0.8.0-qwen38-4090-beta.5`, and `v0.8.0-qwen38-3090-beta.5`, all from NInfer source `ca4c3917`),
+  the shared Qwen3.8 27B model container v3 (`81f924d4`), and their serving configurations and
+  reviewed client fragments carry unchanged from the previous release. This release makes no new
+  runtime performance, quality, or durability measurement claim.
+- **Checkpoint stores:** On RTX 5090, `v0.21.0` uses isolated host store `checkpoints-v021` mounted
+  at `/checkpoints-v013`; keep `checkpoints-v020` and older stores untouched for rollback. Native
+  Windows lanes keep their existing `beta.5` installations and checkpoint roots with no migration.
 
 Every documented route and both native Windows public installs passed acceptance on the published
-components ([documented-route acceptance](../releases/v0.20.0/acceptance/documented-routes.json),
-[composed acceptance](../releases/v0.20.0/acceptance/composed-external-installation.json),
-[RTX 4090 public install](../releases/v0.20.0/acceptance/rtx4090-public-install.json),
-[RTX 3090 public install](../releases/v0.20.0/acceptance/rtx3090-public-install.json)).
+components ([documented-route acceptance](../releases/v0.21.0/acceptance/documented-routes.json),
+[composed acceptance](../releases/v0.21.0/acceptance/composed-external-installation.json),
+[RTX 4090 public install](../releases/v0.21.0/acceptance/rtx4090-public-install.json),
+[RTX 3090 public install](../releases/v0.21.0/acceptance/rtx3090-public-install.json)).
 
-[Download `v0.20.0`](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.20.0) ·
-[Release notes](../releases/v0.20.0/NINFER_RELEASE_NOTES.md) ·
-[Manifest](../releases/v0.20.0/manifest.json) · [Current release facts](FACTS.md#current-release) ·
+[Download `v0.21.0`](https://github.com/alphastorm/omp-ninfer/releases/tag/v0.21.0) ·
+[Release notes](../releases/v0.21.0/NINFER_RELEASE_NOTES.md) ·
+[Manifest](../releases/v0.21.0/manifest.json) · [Current release facts](FACTS.md#current-release) ·
 [Changelog](../CHANGELOG.md)
 
 ## Upgrading from the previous release
 
-Upgrade from `v0.19.0` to `v0.20.0` by updating the pieces you run:
+Upgrade from `v0.20.0` to `v0.21.0` by updating the pieces you run:
 
-1. **Client.** Install stock Oh My Pi 18.20.2 as [client setup](QUICKSTART.md#omp-18186-client)
-   describes ([18.20.2 review](measurements/2026-11-16-omp-18202-client-upgrade-review.json)), and
-   check its SHA-256 before replacing the binary. Keep this release's fail-closed configuration and
-   your lane's per-model fragment (each lane's route in the quickstart installs its own fragment),
-   clear `PI_OPENAI_STATEFUL`, and do not run `omp update`.
-2. **RTX 5090 container.** Inside WSL2 on the host, stop the `v0.19.0` container with
+1. **Tag and verification.** Clone tag `v0.21.0` and run
+   `python3 scripts/verify_release.py --require-ready` (`py -3 scripts\verify_release.py --require-ready`
+   on Windows). Install only from a tag that passes.
+2. **Client.** Keep a copy of your installed `18.20.2` binary (Windows `omp.exe`, macOS and Linux
+   `omp`) so rollback does not depend on re-downloading it. Verify the stock `19.4.4` binary's
+   SHA-256 against [`client-components.json`](../releases/v0.21.0/qualification/client-components.json)
+   ([19.4.4 review](measurements/2026-12-05-omp-1944-client-upgrade-review.json)) before replacing
+   it as [client setup](QUICKSTART.md#omp-18186-client) describes. Keep the reviewed model fragments
+   and `fail-closed.yml`, clear `PI_OPENAI_STATEFUL`, and do not run `omp update`.
+3. **RTX 5090 container.** Inside WSL2 on the host, stop the `v0.20.0` container with
    [`examples/manual-tunnel/stop-ninfer.sh`](../examples/manual-tunnel/stop-ninfer.sh) from your
-   `v0.19.0` checkout. Clone tag `v0.20.0`, run `python3 scripts/verify_release.py --require-ready`,
-   create the `checkpoints-v020` host directory
-   ([host preparation](QUICKSTART.md#3-prepare-the-model-and-key-on-the-inference-host)), and
+   `v0.20.0` checkout. The container image (`v0.7.0-qwen38-5090-beta.9`, digest `dc89893b`) is
+   unchanged. Create the `checkpoints-v021` host directory
+   ([host preparation](QUICKSTART.md#3-prepare-the-model-and-key-on-the-inference-host)) and
    [start `v0.7.0-qwen38-5090-beta.9`](QUICKSTART.md#4-start-ninfer-on-the-inference-host) with
-   [`examples/manual-tunnel/start-ninfer.sh`](../examples/manual-tunnel/start-ninfer.sh); keep
-   `checkpoints-v019`, `checkpoints-v018`, `checkpoints-v017`, `checkpoints-v013`, and the legacy
-   `checkpoints` store for rollback, and import no generation.
-3. **RTX 4090 and RTX 3090.** Stop the other native lane on shared port `18082` and keep at least
-   40 GiB free on the checkpoint drive, then follow the
-   [RTX 4090 route](QUICKSTART.md#native-windows-rtx-4090-release-lane) or the
-   [RTX 3090 route](QUICKSTART.md#native-windows-rtx-3090-release-lane) to run
-   `Install-Release.ps1` for `v0.8.0-qwen38-4090-beta.5` or `v0.8.0-qwen38-3090-beta.5`. It stops a
-   running `v0.8.0-qwen38-4090-beta.3` or `v0.8.0-qwen38-3090-beta.4` lane with that lane's own
-   `Control-Release.ps1` and power policy and keeps it as `previous_release` for
-   `Control-Release.ps1 -Action Rollback`
-   ([RTX 4090 upgrade receipt](../releases/v0.20.0/qualification/rtx4090-upgrade.json),
-   [RTX 3090 upgrade receipt](../releases/v0.20.0/qualification/rtx3090-upgrade.json),
-   [native upgrade recovery](QUICKSTART.md#native-upgrade-recovery)). If a stopped `beta.2`
-   incumbent refuses shutdown, follow the native upgrade recovery first.
-4. **Sessions after the upgrade.** Expect the first resumed turn of every saved session to prefill
-   again; Oh My Pi replays its authoritative transcripts. To roll back, use the previous release's
-   own guide, binaries, and stores.
+   [`examples/manual-tunnel/start-ninfer.sh`](../examples/manual-tunnel/start-ninfer.sh) from the
+   `v0.21.0` checkout; keep `checkpoints-v020`, `checkpoints-v019`, `checkpoints-v018`,
+   `checkpoints-v017`, `checkpoints-v013`, and the legacy `checkpoints` store untouched for
+   rollback, and replay client transcripts rather than importing checkpoint generations into
+   `checkpoints-v021`.
+4. **RTX 4090 and RTX 3090.** Keep an existing matching `beta.5` installation, key, and checkpoint
+   roots: there is no native runtime or store migration for this upgrade. For a clean setup, stop
+   the other native lane on shared port `18082` and follow the
+   [RTX 4090 route](QUICKSTART.md#native-windows-rtx-4090-release-lane) or
+   [RTX 3090 route](QUICKSTART.md#native-windows-rtx-3090-release-lane). Rolling back only Oh My Pi
+   does not require a native runtime rollback.
+5. **Rollback.** On RTX 5090, stop the `v0.21.0` container with
+   [`examples/manual-tunnel/stop-ninfer.sh`](../examples/manual-tunnel/stop-ninfer.sh) from your
+   `v0.21.0` checkout first, then restart `v0.20.0` against `checkpoints-v020` using the
+   [`v0.20.0` guide](https://github.com/alphastorm/omp-ninfer/blob/v0.20.0/docs/QUICKSTART.md), your
+   saved `18.20.2` client binary, and your `v0.20.0` checkout. On native Windows, restoring only the
+   saved `18.20.2` client binary requires no native runtime rollback.
 
 Native owners staying on `v0.10.0` keep the
 [`v0.10.0` guide](https://github.com/alphastorm/omp-ninfer/blob/v0.10.0/docs/QUICKSTART.md).
@@ -88,7 +85,7 @@ Native owners staying on `v0.10.0` keep the
 
 | Channel | Meaning | Recorded baseline |
 | --- | --- | --- |
-| Public release | Published exact profiles with stated limitations and non-claims | `v0.20.0`, published 2026-11-17 (`Latest`); predecessor `v0.19.0` (2026-11-13) |
+| Public release | Published exact profiles with stated limitations and non-claims | `v0.21.0`, published 2026-12-05 (`Latest`); predecessor `v0.20.0` (2026-11-17) |
 
 Prereleases never take GitHub `Latest`; `Latest` always points at the current public release.
 
@@ -787,7 +784,8 @@ Behind [Channels](#channels):
   stock OMP 18.8.7, v0.12.1 pinned 18.10.1, and v0.12.2 pinned 18.12.1; `v0.13.0` through `v0.14.0`
   pinned stock OMP 18.12.6, `v0.15.0` through `v0.16.0` pinned stock OMP 18.14.0, `v0.16.2` pinned
   stock OMP 18.15.0, `v0.17.0` pinned stock OMP 18.18.6, `v0.18.0` pinned stock OMP 18.18.7,
-  `v0.19.0` pinned stock OMP 18.20.0, and current `v0.20.0` pins stock OMP 18.20.2.
+  `v0.19.0` pinned stock OMP 18.20.0, `v0.20.0` pinned stock OMP 18.20.2, and current `v0.21.0`
+  pins stock OMP 19.4.4.
 
 <!-- records -->
 
@@ -982,6 +980,80 @@ python3 scripts/verify_release.py --release v0.9.1 --require-ready --check-pins
 Everything below this heading is a dated record, preserved as published. Records are append-only:
 a new record is added and an old one is not edited. For what is true today, read the sections
 above and the [canonical facts](FACTS.md#current-release).
+
+## v0.21.0 — stock OMP 19.4.4 with unchanged GPU lanes
+
+Published **2026-12-05** (`2026-12-05T10:53:36Z`, annotated tag `v0.21.0` →
+`6aa833ce646029d76494670fc2a44ebf4db92473`, GitHub release ID `470240652`) as GitHub `Latest`,
+succeeding `v0.20.0` (published 2026-11-17, tag `c673a7da5c65bdea6bcb51568a62372308dffa2c`).
+Unmodified upstream Oh My Pi **19.4.4** replaces **18.20.2** on macOS arm64 (preview), Windows x64,
+and Linux x64 under WSL2. All three GPU runtime components, the shared Qwen3.8 27B model container
+v3 `81f924d4` (`20,437,521,664` bytes, revision `1cbd84e7`), and their serving configurations carry
+unchanged from `v0.20.0` at NInfer source `ca4c39179921e85defa9141db5fff7c2b05d7136` on upstream
+`Neroued/ninfer` master `64d10fbf`:
+
+- RTX 5090 container `v0.7.0-qwen38-5090-beta.9`: image
+  `ghcr.io/alphastorm/ninfer-runtime@sha256:dc89893b90db89fe44b9605c4adca76ec5eb2a9dd314c68f284fa2fcbbe47ca6`,
+  server `06c73e9800b1911e89f0cbf825324f767dcdc4abfd4a497f51fc031b5e3d69b8`, unchanged profile
+  `qwen38-5090-v0.13.0` and config
+  `751d22dc405595c17ef129b9b57d3582908567e47e6aa39507c02b9b9da82a47`, isolated host store
+  `checkpoints-v021` mounted at container path `/checkpoints-v013`.
+- Native Windows RTX 4090 `v0.8.0-qwen38-4090-beta.5`: package
+  `89f14b7b7b3b340c9afb7c37f97722b23f3dbbc122b809789c1685ff12fb111c` (`992,174,594` B), server
+  `61e24366b103a89ae0d8ce2ad30a012fe6fab7cf70de1afdf8d1abd12acf4863`, config
+  `0851d97937e45ccbe3233cc2e71f480f7797ed106c39e46bba3a5614dda12d2b`, build profile
+  `native-v0.8.0-beta.5-rtx4090`.
+- Native Windows RTX 3090 `v0.8.0-qwen38-3090-beta.5`: package
+  `873bbba30f9d63f3d43e4e93222b846ee7a451d23eefadcee2838612de8753b9` (`1,011,129,509` B), server
+  `2734d0e2583d67bafca35cbf498feafda9fd47dbef58c758a27da1dc5d59e158`, config
+  `af98423ff7f3eca5c2621ab08a1e2b39f311a0af9eb7d91c1786882012037c46`, build profile
+  `native-v0.8.0-beta.5-tc-rtx3090`.
+
+**Qualification in v0.21.0:** All three runtimes are carried byte-identical from `v0.20.0`; the
+[`v0.20.0` qualification](../releases/v0.20.0/qualification.json) records the original component
+measurements for those exact runtime bytes, and `v0.21.0` makes no new runtime performance, quality,
+or durability measurement claim.
+
+The [release notes](../releases/v0.21.0/NINFER_RELEASE_NOTES.md) and
+[client descriptor](../releases/v0.21.0/qualification/client-components.json) (`92375331`) select
+upstream release `469595507` (`2026-12-04T19:07:14Z`), commit
+`a9fcb2a51bc7fc9f35796d872ade47c9298e114e`, tree `f83adc2b5f70f65be432be8fffb2fdc18a0bf31c`:
+
+| Platform | Asset / ID | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| Darwin arm64 | `omp-darwin-arm64` / `833562269` | 292505904 | `6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b` |
+| Windows x64 | `omp-windows-x64.exe` / `833562270` | 321485568 | `1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78` |
+| Linux x64 | `omp-linux-x64` / `833562263` | 316377264 | `4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6` |
+
+The [18.20.2→19.4.4 review](measurements/2026-12-05-omp-1944-client-upgrade-review.json)
+(`d1f32cc4`, [#203](https://github.com/alphastorm/omp-ninfer/pull/203)) covers 7,286 upstream
+commits across 18 stable releases (`18.20.2` through `19.4.4`). The reviewed model fragments and
+`examples/manual-tunnel/fail-closed.yml` are unchanged; shared cross-process client request limits
+now require a reachable stock OMP daemon (falling back to per-process limits without it), and system
+instructions and the advertised `read` tool changed. On **2026-12-05**, frozen candidate
+`c35c05eda9669ae773e7c37b7ae7f747b28db0c2` passed all five documented block sets (**2/10/5/7/7;
+31/31 blocks**), three stock-client platform checks, both native post-route campaigns and anonymous
+public installs, and independent restoration (`437.007 s` RTX 5090 hold, `538.745 s` RTX 4090
+window, `1,469.7 s` RTX 3090 window; on RTX 3090: `0` HTTP `503` responses, `0` transient retries,
+`5` HTTP `200` fanout responses, `2` committed compactions, and two-request subagent and session
+overlap of `31.815 s` and `20.924 s` inside
+[`rtx3090-public-install.json`](../releases/v0.21.0/acceptance/rtx3090-public-install.json)).
+Acceptance does not separately prove shared queueing through the stock daemon. The closed product
+council (`CR-20261205T051912Z-1919cbfc-product`, reviewing guide candidate `1919cbfc`, before the
+two stock-19.4.4 acceptance-tooling fixes in
+[#211](https://github.com/alphastorm/omp-ninfer/pull/211) and
+[#213](https://github.com/alphastorm/omp-ninfer/pull/213) and the verifier link fix in
+[#214](https://github.com/alphastorm/omp-ninfer/pull/214) before tagging `6aa833ce`; deferred
+product residuals in
+[#207](https://github.com/alphastorm/omp-ninfer/issues/207)–[#210](https://github.com/alphastorm/omp-ninfer/issues/210))
+binds the [review ledger](../releases/v0.21.0/review/runtime-ledger.json) (`c34f000a`). Promoting an
+existing production deployment to these components is a separate operator decision and is not part
+of this release. See the [notes](../releases/v0.21.0/NINFER_RELEASE_NOTES.md),
+[manifest](../releases/v0.21.0/manifest.json),
+[qualification](../releases/v0.21.0/qualification.json),
+[route receipts](../releases/v0.21.0/acceptance/documented-routes.json),
+[composition](../releases/v0.21.0/acceptance/composed-external-installation.json), and
+[restoration](measurements/v0210-acceptance-restoration.json).
 
 ## v0.20.0 — tool-call delimiter recovery, split-free warm prefill, and stock OMP 18.20.2
 
