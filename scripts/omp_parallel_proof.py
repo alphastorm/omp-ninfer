@@ -232,9 +232,11 @@ def prepare_home(args, shared):
         mapping.update({name: args.model for name in
                         (("smol", "task") if key == "modelRoles" else ("scout", "task"))})
         config_command(args, shared, "set", key, mapping)
+    # Stock 19.x has no enabledProviders setting (it refuses unknown keys); the model scope,
+    # roles and agent overrides above already confine every request to the lane's model.
     for key, value in {"task.batch": True, "task.maxConcurrency": 2,
                        "task.enableEffort": True, "async.enabled": False,
-                       "enabledProviders": [args.provider], "enabledModels": [args.model],
+                       "enabledModels": [args.model],
                        "read.summarize.enabled": False, "tools.approvalMode": "yolo",
                        "startup.checkUpdate": False}.items():
         config_command(args, shared, "set", key, value)
