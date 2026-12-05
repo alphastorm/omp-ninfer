@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Project candidate context and admission limits into live RTX 5090 client
   acceptance and promoted client configuration; add counted near-ceiling retrieval
   fixtures and explicit size gates for long-context qualification.
+- Classify the rebased fork's request-log schema 35 for the new candidates, preserving
+  schema 34's startup/capacity binding and rejection of terminal numerical failures.
 - Mark v0.21.0 as the published release across the README, facts, roadmap, release history,
   upstream watch, reference docs, site, and brand assets; front-door install links point to
   `v0.21.0` and `docs/QUICKSTART.md` on `main`.

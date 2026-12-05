@@ -421,9 +421,10 @@ class ArmsManifestTests(unittest.TestCase):
 
 
 class StartupSchemaTests(unittest.TestCase):
-    def test_schema34_binds_shared_capacity_without_claiming_a_measured_token_limit(self):
-        record = self.fixture()
-        record["schema_version"] = 34
+    @classmethod
+    def shared_pool_fixture(cls, schema=34):
+        record = cls.fixture()
+        record["schema_version"] = schema
         artifact, engine, sampling = (record[k] for k in ("artifact", "engine", "sampling_defaults"))
         artifact["max_rank_staging_bytes"] = artifact.pop("peak_staging_bytes")
         artifact["effective_weights"] = {"converted_device_bytes": None, "host_mapped_bytes": None}
@@ -438,13 +439,52 @@ class StartupSchemaTests(unittest.TestCase):
                                                                   capacity_bytes=2**30, block_bytes=65536)])
         del sampling["greedy"]
         sampling["server_overrides"]["temperature"] = 0
-        binding = self.bind(record)
-        self.assertNotIn("kv_capacity", binding["capacity"])
-        self.assertEqual(binding["capacity"]["context_token_capacity_estimate"], 131072)
-        self.assertEqual(binding["configuration"]["identity"]["weights_id"], GW_SHA)
-        sampling["server_overrides"]["temperature"] = None
-        with self.assertRaisesRegex(MODULE.CampaignError, "greedy"):
+        return record
+
+    def test_schema34_and_35_bind_identical_shared_capacity_and_safe_configuration(self):
+        bindings = []
+        for schema in (34, 35):
+            with self.subTest(schema=schema):
+                record = self.shared_pool_fixture(schema)
+                binding = self.bind(record)
+                self.assertNotIn("kv_capacity", binding["capacity"])
+                self.assertEqual(binding["capacity"]["context_token_capacity_estimate"], 131072)
+                self.assertEqual(binding["configuration"]["identity"]["weights_id"], GW_SHA)
+                bindings.append(binding)
+                record["sampling_defaults"]["server_overrides"]["temperature"] = None
+                with self.assertRaisesRegex(MODULE.CampaignError, "greedy"):
+                    self.bind(record)
+        self.assertEqual(bindings[0], bindings[1])
+
+    def test_schema35_keeps_unknown_startup_fields_and_future_schemas_closed(self):
+        for section in ("server", "artifact", "engine", "sampling_defaults"):
+            record = self.shared_pool_fixture(35)
+            record[section]["new_unclassified_knob"] = 1
+            with self.subTest(section=section), self.assertRaisesRegex(MODULE.CampaignError, "unclassified fields"):
+                self.bind(record)
+        record = self.shared_pool_fixture(36)
+        with self.assertRaisesRegex(MODULE.CampaignError, "unsupported request-log"):
             self.bind(record)
+
+    def test_schema35_structured_numerical_failure_cannot_produce_a_success_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trace, log = write_arm_fixtures(Path(tmp), "inc", prefill_rate=3000.0,
+                                            decode_rate=170.0, instance="schema35-instance")
+            records = [json.loads(line) for line in log.read_text().splitlines()]
+            records[0] = self.shared_pool_fixture(35)
+            records[0]["server_instance_id"] = "schema35-instance"
+            for record in records[1:]:
+                record.update(artifact_type="ninfer_serve_request_log", schema_version=35)
+            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+            self.assertEqual(MODULE.summarize_arm(trace, log, matrix=matrix_for())["status"], "completed")
+            failed = {key: value for key, value in records[-1].items()
+                      if key not in ("result", "timings_seconds", "speculative")}
+            failed.update(event="request_error", error={"status": 500, "type": "server_error",
+                          "code": "numerical_failure", "param": None, "message": "non-finite logits"})
+            records.append(failed)
+            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+            with self.assertRaisesRegex(MODULE.CampaignError, "latest log event was not request_done"):
+                MODULE.summarize_arm(trace, log, matrix=matrix_for())
 
     @staticmethod
     def fixture(schema: int = 30) -> dict[str, Any]:

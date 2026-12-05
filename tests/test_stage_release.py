@@ -122,7 +122,7 @@ class StageReleaseTests(unittest.TestCase):
         self.assertEqual(self.load(target / LANE_TEMPLATE), lane)
         for row in self.load(target / "compatibility.json")["profiles"]:
             self.assertEqual(row["runtime"]["kv_dtype"], "fp8")
-            self.assertEqual(row["runtime"]["request_log_schema_version"], 34)
+            self.assertEqual(row["runtime"]["request_log_schema_version"], 35)
             self.assertEqual(row["lifecycle"]["script_sha256"], lifecycle)
         for snapshot in (target / "profiles").glob("*.json"):
             self.assertEqual(configuration_identity(self.load(snapshot)), config)

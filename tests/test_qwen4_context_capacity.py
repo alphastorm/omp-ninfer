@@ -72,6 +72,15 @@ class ContextCapacityTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertTrue(any(message in error for error in lane_template_errors(lane)))
 
+    def test_new_candidates_bind_schema35_without_relabelling_the_original_template(self):
+        self.assertEqual(load("qwen4")["request_log_schema_version"], 34)
+        for name in ("qwen4-256k-fp8-c2", "qwen4-512k-fp8-c1", "qwen4-1m-nvfp4-c1"):
+            lane = load(name)
+            self.assertEqual(lane["request_log_schema_version"], 35)
+            self.assertEqual(lane_template_errors(lane), [])
+            lane["request_log_schema_version"] = 36
+            self.assertTrue(any("schema 34 or 35" in error for error in lane_template_errors(lane)))
+
     def test_truncated_or_missing_long_context_values_return_validation_errors(self):
         for flag in ("--context-capacity", "--host-cache-capacity", "--kv-dtype"):
             lane = load("qwen4-512k-fp8-c1")

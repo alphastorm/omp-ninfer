@@ -200,12 +200,13 @@ provider admission aliases; live client acceptance reads the candidate's bound
 context and concurrency. The PRO 6000 config remains a separate hardware experiment
 until a product route and its actual qualification exist.
 
-The product JSON templates intentionally retain PR 206's request-log schema 34
-contract. Pinned upstream `8c115d92` declares schema 33; the rebased fork at
+The three new product candidates declare request-log schema 35. PR 206's original
+`qwen4.json` remains schema 34. Pinned upstream `8c115d92` declares schema 33; the rebased fork at
 [`165e671e`](https://github.com/alphastorm/ninfer/blob/165e671e8176c459d781a3397463d6659526e593/src/serve/request_log.h)
-declares schema 35. A product cut from that newer fork also needs explicit
-schema-35 consumer classification and tests, updated runtime bindings, and fresh
-durability qualification. This overlay does not declare schema 35 compatible or
-relabel its logs as schema 34. Run the standalone capacity experiments now; clear
-that runtime-admission dependency before staging the newer engine as a product
-release.
+declares schema 35. Its schema change adds structured fields to `request_error.error`;
+`server_start` and `request_done` retain schema 34's fields. The local ablation and
+campaign consumers now classify that exact compatibility, preserve the shared-pool
+capacity semantics, and still refuse a terminal `numerical_failure` or an unknown
+future schema/field. This admits the new runtime's log format, not a product release:
+the actual source/binary/model/configuration bindings, hardware measurements and
+fresh durability qualification remain required. No logs are relabelled as another schema.

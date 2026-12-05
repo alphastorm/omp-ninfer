@@ -540,7 +540,7 @@ class StartupSchemaTests(unittest.TestCase):
         status = {"artifact_type": "ninfer_server_status", "schema_version": 2, "status": "ok"}
         with self.assertRaisesRegex(MODULE.AblationError, "not status"):
             MODULE.safe_configuration(status)
-        for schema in (None, True, 31):
+        for schema in (None, True, 31, 36):
             record = self.fixture(30)
             record["schema_version"] = schema
             with self.assertRaisesRegex(MODULE.AblationError, "unsupported request-log"):

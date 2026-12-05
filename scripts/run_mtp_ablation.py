@@ -1109,7 +1109,7 @@ def request_log_schema(start: Mapping[str, Any]) -> int:
     ):
         raise AblationError("configuration requires a request-log server_start record, not status")
     version = start.get("schema_version")
-    if type(version) is not int or version not in {17, 27, 28, 29, 30, 34}:
+    if type(version) is not int or version not in {17, 27, 28, 29, 30, 34, 35}:
         raise AblationError("server_start has an unsupported request-log schema_version")
     return version
 
@@ -1127,7 +1127,9 @@ def safe_configuration_section(
         UPSTREAM_CONFIGURATION_REQUIRED[section] if upstream
         else SAFE_CONFIGURATION_REQUIRED[section]
     )
-    if schema_version == 34:
+    # Fork 165e671e changes only request_error.error in schema 35; startup fields
+    # are byte-for-byte schema 34. Unknown future schemas and fields still fail.
+    if schema_version in (34, 35):
         included, excluded = SCHEMA34_INCLUDED, SCHEMA34_EXCLUDED
         required = included[section] | excluded[section]
     # The pre-port upstream records have no provenance block or keep-warm option.
@@ -1151,7 +1153,7 @@ def safe_configuration_section(
     if nulls:
         raise AblationError(f"server_start {section} has null configuration fields: {nulls}")
     nested_keys = UPSTREAM_CONFIGURATION_NESTED_KEYS if upstream else CONFIGURATION_NESTED_KEYS
-    if schema_version == 34:
+    if schema_version in (34, 35):
         nested_keys = SCHEMA34_NESTED_KEYS
         if section == "engine":
             pools = result["context_pools"]
@@ -1192,7 +1194,7 @@ def safe_configuration(start: Mapping[str, Any]) -> dict[str, Any]:
 
 def greedy_sampling(start: Mapping[str, Any]) -> bool:
     sampling = start["sampling_defaults"]
-    if request_log_schema(start) == 34:
+    if request_log_schema(start) in (34, 35):
         overrides = sampling.get("server_overrides")
         temperature = overrides.get("temperature") if isinstance(overrides, dict) else None
         return type(temperature) in (int, float) and temperature == 0

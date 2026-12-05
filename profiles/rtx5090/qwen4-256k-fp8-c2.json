@@ -23,7 +23,7 @@
   "container_memory_mib": 32768,
   "minimum_disk_gib": 80,
   "status_schema_version": 2,
-  "request_log_schema_version": 34,
+  "request_log_schema_version": 35,
   "arguments": [
     "--max-context",
     "262144",

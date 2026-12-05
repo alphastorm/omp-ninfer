@@ -437,11 +437,11 @@ def bind_server_start(
     engine_kv = engine.get("kv_cache")
     if engine_kv not in ENGINE_KV_NAMES[spec.kv_dtype]:
         raise CampaignError(f"server engine.kv_cache mismatch: {engine_kv!r} is not a {spec.kv_dtype!r} format")
-    capacity_key = "context_token_capacity_estimate" if schema == 34 else "kv_capacity"
+    capacity_key = "context_token_capacity_estimate" if schema in (34, 35) else "kv_capacity"
     if type(engine.get(capacity_key)) is not int or engine[capacity_key] <= 0:
         raise CampaignError(f"server_start omitted a positive engine {capacity_key}")
     capacity_fields = (("context_token_capacity_estimate", "context_capacity_mode", "context_pools")
-                       if schema == 34 else
+                       if schema in (34, 35) else
                        ("kv_capacity", "kv_capacity_mode", "kv_capacity_page_groups", "kv_capacity_max_page_groups"))
     load_seconds = artifact.get("load_seconds")
     if not isinstance(load_seconds, (int, float)) or isinstance(load_seconds, bool) or load_seconds < 0:

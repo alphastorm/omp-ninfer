@@ -2223,8 +2223,8 @@ def lane_template_errors(lane: dict) -> list[str]:
                 "template.model must bind the Qwen4-35B-A3B repository", errors)
     else:
         errors.append("template.model must be a component")
-    require(lane.get("status_schema_version") == 2 and lane.get("request_log_schema_version") == 34,
-            "Qwen4 requires status schema 2 and request log schema 34", errors)
+    require(lane.get("status_schema_version") == 2 and lane.get("request_log_schema_version") in (34, 35),
+            "Qwen4 requires status schema 2 and request log schema 34 or 35", errors)
     for key, minimum in {"maximum_output_tokens": 1, **floors}.items():
         require(type(lane.get(key)) is int and lane[key] >= minimum,
                 f"RTX 5090 template requires {key} >= {minimum}", errors)
