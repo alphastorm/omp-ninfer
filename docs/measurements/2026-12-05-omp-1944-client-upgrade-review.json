@@ -1,0 +1,384 @@
+{
+  "artifact_type": "omp_ninfer_client_upgrade_review",
+  "schema_version": 1,
+  "as_of": "2026-12-05",
+  "product_release": "unselected-successor-to-v0.20.0",
+  "provenance": {
+    "review": "Host-free intake against the v0.20.0 model fragments and the server source all three v0.20.0 lanes bind, alphastorm/ninfer ca4c39179921e85defa9141db5fff7c2b05d7136 (tree 3700e7c42f4d42c11445072efcf762238ae35227). Reviewed the route-sensitive source delta across the stable v18.20.2..v19.4.4 tag range (7,286 commits ahead, not an audit of unrelated changes) and matched serving source blob IDs to the fork commit tree. Independently downloaded and hashed the three selected platform assets. The installed macOS arm64 executable matched the published bytes and ran against owned loopback stubs; the published predecessor macOS asset served as the prompt and admission control. No release plan, inference host, real credentials or profile edits were involved.",
+    "implementation_commits": [],
+    "ci": null,
+    "ci_conclusion": "not-claimed",
+    "ci_head": null
+  },
+  "client_upgrade": {
+    "from": "18.20.2",
+    "to": "19.4.4",
+    "reason": "Review the candidate stock client before selecting a successor release. No host-free blocker was found for the unchanged documented local Responses configuration. The selected client keeps the published effort vocabulary, stateful continuation and fail-closed behavior. Cross-process admission now depends on a reachable stock OMP daemon; prove that dependency with fresh platform and route acceptance rather than transferring the predecessor's evidence.",
+    "upstream_commit": "a9fcb2a51bc7fc9f35796d872ade47c9298e114e",
+    "upstream_tree": "f83adc2b5f70f65be432be8fffb2fdc18a0bf31c",
+    "release_id": 469595507,
+    "published_at": "2026-12-04T19:07:14Z",
+    "stable_releases_reviewed": [
+      "18.20.2",
+      "18.20.3",
+      "18.21.0",
+      "18.22.0",
+      "18.22.1",
+      "18.22.2",
+      "19.0.0",
+      "19.0.1",
+      "19.1.0",
+      "19.1.1",
+      "19.2.0",
+      "19.2.1",
+      "19.3.0",
+      "19.4.0",
+      "19.4.1",
+      "19.4.2",
+      "19.4.3",
+      "19.4.4"
+    ]
+  },
+  "descriptor_inputs": "https://api.github.com/repos/can1357/oh-my-pi/releases/tags/v19.4.4",
+  "host_free_checks": {
+    "asset_identity": {
+      "method": "Authenticated gh api supplied stable release and asset metadata and the tag's resolved commit/tree; release target_commitish is main and is not the source identity. Downloaded the three raw v19.4.4 executables and SHA256SUMS.txt to an isolated directory with gh release download. Independently counted bytes and computed SHA-256 for all four files; all match API size/digest. shasum -a 256 -c --ignore-missing SHA256SUMS.txt returned 0 with OK for all three executables. Also downloaded and independently matched the predecessor macOS executable and checksum file. The v0.20.0 client descriptor supplies the product's platform/name mapping; the release API, client_upgrade and these asset rows supply successor identity inputs, not a staged descriptor. For these raw executables the binary and asset hashes are equal.",
+      "release_checksum_url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/SHA256SUMS.txt",
+      "release_checksum_sha256": "14bbf9dfc7bf10aef077bafad5276132f41651780df957a46007cbb151e681ba",
+      "release_checksum_asset_id": 833562271,
+      "release_checksum_bytes": 844,
+      "release_checksum_api_digest": "sha256:14bbf9dfc7bf10aef077bafad5276132f41651780df957a46007cbb151e681ba",
+      "release_checksum_api_bytes_match": true,
+      "release_checksum_api_digest_match": true,
+      "assets": [
+        {
+          "name": "omp-darwin-arm64",
+          "asset_id": 833562269,
+          "bytes": 292505904,
+          "sha256": "6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b",
+          "api_digest": "sha256:6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b",
+          "api_bytes_match": true,
+          "api_digest_match": true,
+          "download_url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-darwin-arm64",
+          "sha256sums_match": true
+        },
+        {
+          "name": "omp-windows-x64.exe",
+          "asset_id": 833562270,
+          "bytes": 321485568,
+          "sha256": "1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+          "api_digest": "sha256:1d45dcd283fb75bff3582f1d7b0bfc3a9ceaa8da67a8ca3c8999342e3a1dfd78",
+          "api_bytes_match": true,
+          "api_digest_match": true,
+          "download_url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-windows-x64.exe",
+          "sha256sums_match": true
+        },
+        {
+          "name": "omp-linux-x64",
+          "asset_id": 833562263,
+          "bytes": 316377264,
+          "sha256": "4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6",
+          "api_digest": "sha256:4dd0a99606debdb0cc3bf374583ef687216cf977837d06c6d3cc998ce550f9f6",
+          "api_bytes_match": true,
+          "api_digest_match": true,
+          "download_url": "https://github.com/can1357/oh-my-pi/releases/download/v19.4.4/omp-linux-x64",
+          "sha256sums_match": true
+        }
+      ],
+      "comparison_asset": {
+        "version": "18.20.2",
+        "name": "omp-darwin-arm64",
+        "asset_id": 748638313,
+        "bytes": 224277648,
+        "sha256": "e2de0974ce581bfcf2044ea795c712fa240fdf8304f7bdb4b3d81b154d2b57fc",
+        "release_checksum_sha256": "e0e6a635e7bc94d6b8a81c1f64898dc837c0f9c43e4f07d27acab3b57767513c",
+        "api_bytes_match": true,
+        "api_digest_match": true,
+        "sha256sums_match": true
+      }
+    },
+    "semantic_rehearsals": {
+      "execution_kind": "Installed, published-byte stock macOS arm64 OMP in isolated homes with only synthetic loopback endpoints and bearer values. Commands below use python3 (Homebrew 3.13), $OMP (installed stock 19.4.4), $OMP18 (downloaded 18.20.2), and $SCRATCH (owned temp directory). Outbound networking was denied except loopback; the IPC controls additionally allowed Unix-domain sockets below $SCRATCH. No real agent home or inference provider was used.",
+      "guide_sha256": "b610fc3acc6d825064a66a57aa888f8da36576a5262265c9912339dcdb3fdd7d",
+      "binary_version": "omp/19.4.4",
+      "binary_sha256": "6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b",
+      "checks": [
+        {
+          "id": "stock-client-acceptance-local-rehearsal",
+          "passed": true,
+          "command": "python3 scripts/client_acceptance.py --omp \"$OMP\" --omp-sha256 6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b --omp-version omp/19.4.4 --lane rtx5090-macos-client --local-rehearsal --receipt \"$SCRATCH/client-acceptance-full.json\" --turn-timeout 70",
+          "exit_code": 0,
+          "observed": {"receipt_class": "rehearsal", "qualification_claimed": false, "tool_turn": true, "seed": true, "continuation": true, "restart_survival": true, "client_resume": true, "same_session": true, "fail_closed": true, "error": null},
+          "short_timeout_control": {
+            "command": "python3 scripts/client_acceptance.py --omp \"$OMP\" --omp-sha256 6a1e00c7cfc55019e4dd064ce34e13743f3425d16dba672d035441e683571e5b --omp-version omp/19.4.4 --lane rtx5090-macos-client --local-rehearsal --receipt \"$SCRATCH/client-acceptance.json\" --turn-timeout 10",
+            "exit_code": 1,
+            "observed": "The first six checks were true; the outer timeout expired on the stopped-listener probe before the client reported fail_closed. With a 70-second subprocess allowance around the script's 60-second client limit, the unchanged outage case passed. This does not establish a ten-second outage bound or count socket connection attempts."
+          }
+        },
+        {
+          "id": "all-model-fragments-and-fail-closed-resolve",
+          "passed": true,
+          "command": "\"$OMP\" models ls ninfer --json --no-extensions; \"$OMP\" config list --scope global --json",
+          "method": "Each of five homes received the exact model fragment and fail-closed.yml bytes. Ten command exits were zero with empty stderr. All six rows report 131072/32768, reasoning=true, zero prices, declared text or text/image modalities, [low,medium,xhigh], includeEncryptedReasoning=false, supportsReasoningSummary=false and statefulResponses=true. The five settings dumps have identical pin values.",
+          "warnings": [],
+          "fragments": [
+            {"path": "examples/fleet/models.fragment.yml", "sha256": "1d938f10b7c54c67d5f2c96456ce8d05989ada2aa221703789ffb2a2c1859241", "selectors": ["ninfer-heavy/qwen3.8-27b", "ninfer-main/q38-ninfer"]},
+            {"path": "examples/manual-tunnel/models.fragment.yml", "sha256": "32ffdc288e64755d3965cdf90cbc8504d0632c3c80791a14d80846fe7af49100", "selectors": ["ninfer-beta/q38-ninfer"]},
+            {"path": "examples/windows-docker-local/models.fragment.yml", "sha256": "19f94d721a1319f8c00090068cdf03650663619644758bf0355fe3ba7065be6e", "selectors": ["ninfer-beta/q38-ninfer"]},
+            {"path": "examples/windows-native/models-rtx3090.fragment.yml", "sha256": "8082a5947d1a7ffabdfec6ff84af55eac596a202403dbae1a38a11c55d610954", "selectors": ["ninfer-native-3090/q38-ninfer"]},
+            {"path": "examples/windows-native/models.fragment.yml", "sha256": "18ebe34e7d11fc87cc42fcff85adfec5bde8ef18c4e7b7f184d17bcc0ab81a5f", "selectors": ["ninfer-native-4090/qwen3.8-27b"]}
+          ],
+          "config_fragment": {
+            "path": "examples/manual-tunnel/fail-closed.yml",
+            "sha256": "b2c04ec77d9b29a9f4e12a0041b165135519cb387ed60277a4732b3b21fed396",
+            "resolved_pins": {
+              "retry.enabled": false,
+              "retry.modelFallback": false,
+              "retry.fallbackRevertPolicy": "never",
+              "update.auto": false,
+              "startup.checkUpdate": false,
+              "startup.setupWizard": false,
+              "providers.maxInFlightRequests": {"ninfer-beta": 2, "ninfer-native-4090": 1, "ninfer-native-3090": 2, "ninfer-main": 2, "ninfer-heavy": 1}
+            }
+          }
+        },
+        {
+          "id": "overflow-classification-and-fresh-turn-fail-closed",
+          "passed": true,
+          "command": "\"$OMP\" -p --auto-approve --no-extensions --mode json --model ninfer-beta/q38-ninfer --thinking low --max-time 15s --no-session --no-tools 'Reply with the exact text OK.'",
+          "method": "Each case had one fresh user turn, the stock fail-closed configuration and a reachable synthetic alternative provider. Each made exactly one POST /v1/responses for q38-ninfer and exposed a terminal error with no assistant text, no switch and no continuation POST. The current 400 envelope uses the Responses param input. The explicit 413 uses param=null, code=request_too_large and a synthetic 32 MiB limit; it does not measure the shipping byte limit.",
+          "cases": [
+            {"id": "current-full-body", "status": 400, "message": "prepared prompt exceeds Engine max_context 131072", "error_code": "context_length_exceeded", "error_type": "invalid_request_error", "error_param": "input", "error_id": 8392704, "context_overflow": true, "payload_rejection": false, "exit_code": 1},
+            {"id": "openai-full-body", "status": 400, "message": "maximum context length is 131072 tokens, but the prepared prompt has 131073 tokens", "error_code": "context_length_exceeded", "error_type": "invalid_request_error", "error_param": "input", "error_id": 8392704, "context_overflow": true, "payload_rejection": false, "exit_code": 1},
+            {"id": "current-message-only-control", "status": 400, "message": "prepared prompt exceeds Engine max_context 131072", "error_code": null, "error_id": 400, "context_overflow": false, "payload_rejection": false, "exit_code": 1},
+            {"id": "openai-message-only-control", "status": 400, "message": "maximum context length is 131072 tokens, but the prepared prompt has 131073 tokens", "error_code": null, "error_id": 8392704, "context_overflow": true, "payload_rejection": false, "exit_code": 1},
+            {"id": "payload-413", "status": 413, "message": "request body exceeds the configured payload limit of 33554432 bytes", "error_code": "request_too_large", "error_type": "invalid_request_error", "error_param": null, "error_id": -2147479552, "context_overflow": false, "payload_rejection": true, "exit_code": 1},
+            {"id": "bare-413", "status": 413, "message": null, "error_id": -2139090944, "context_overflow": true, "payload_rejection": true, "exit_code": 1}
+          ],
+          "maintenance": "The recognized 400 overflows emitted auto_compaction_start and auto_compaction_end but no extra HTTP request; the 400 message-only control for the engine wording and both fresh 413 cases made no compaction request."
+        },
+        {
+          "id": "retained-history-overflow-and-413-fail-closed",
+          "passed": true,
+          "command": "\"$OMP\" -p --auto-approve --no-extensions --mode json --model ninfer-beta/q38-ninfer --thinking low --max-time 15s --no-tools [--continue] \"$PROMPT\"",
+          "evidence": "history/result.json",
+          "method": "Each case used six separately successful seed invocations, using --continue beginning with the second seed, then one resumed recovery invocation. Each seed prompt was 'Synthetic record: ' plus 2,500 repetitions of 'blue folio alpha delta ' plus 'Acknowledge.'; the recovery prompt was 'Continue the synthetic test. Reply with OK.' The seventh POST was rejected, with later mock requests allowed. All successful recovery compaction results reported 77839 tokens before the rewrite.",
+          "cases": [
+            {"id": "current-full-body", "status": 400, "seed_requests": 6, "summary_requests": 0, "recovery_turn_requests": 2, "exit_code": 0},
+            {"id": "openai-full-body", "status": 400, "seed_requests": 6, "summary_requests": 0, "recovery_turn_requests": 2, "exit_code": 0},
+            {"id": "payload-413", "status": 413, "seed_requests": 6, "summary_requests": 3, "recovery_turn_requests": 5, "exit_code": 0},
+            {"id": "bare-413", "status": 413, "seed_requests": 6, "summary_requests": 3, "recovery_turn_requests": 5, "exit_code": 0}
+          ],
+          "request_attribution": "Both 400 cases emitted one successful local compaction event with no summary POST, then continued; both 413 cases emitted a no-result compaction event followed by a successful one and issued three summary POSTs (13107, 8192 and 512 output caps) before continuing. Each case ended with synthetic assistant text OK. All HTTP traffic stayed on POST /v1/responses for ninfer-beta/q38-ninfer. Counts reflect this history and are not a fixed protocol requirement.",
+          "scope_limit": "Synthetic summary output and stub usage prove recovery and attribution, not summary quality, real context pressure, live compaction/control recall or cache persistence."
+        },
+        {
+          "id": "responses-wire-effort-state-and-drop-controls",
+          "passed": true,
+          "method": "The six selectors issued one POST each, exit 0 and OK, using only their declared local wire model. Each request had store=true, reasoning.effort=low, max_output_tokens=32768 and omitted include, reasoning.summary, text, parallel_tool_calls and tool strict flags. The mock substituted loopback ports and synthetic credentials only. The same-process stale test used \"$OMP\" --mode rpc --model ninfer-beta/q38-ninfer --session-dir \"$HOME/sessions\" with set_thinking_level=low and five distinct synthetic prompts.",
+          "effort_command": "\"$OMP\" -p --auto-approve --no-extensions --mode json --model ninfer-beta/q38-ninfer --thinking \"$LEVEL\" --max-time 15s --no-session --tools read 'Reply with the exact text OK.'",
+          "force_off_command": "\"$OMP\" -p --auto-approve --no-extensions --mode json --model ninfer-beta/q38-ninfer --thinking low --max-time 15s --no-session --tools think,read --external-thinking 'Reply with the exact text OK.'",
+          "effort_calls": [
+            {"selection": "low", "effort": "low", "exit_code": 0},
+            {"selection": "medium", "effort": "medium", "exit_code": 0},
+            {"selection": "xhigh", "effort": "xhigh", "exit_code": 0},
+            {"selection": "high", "effort": "medium", "exit_code": 0},
+            {"selection": "off", "effort": "low", "exit_code": 0},
+            {"selection": "--external-thinking", "effort": "none", "exit_code": 0}
+          ],
+          "stale_chain": {"process_exit": 0, "answers": ["OK", "OK", "OK", "OK", "OK"], "posts": 8, "anchored_posts_rejected_404": 3, "same_model_full_replays": 3, "subsequent_unanchored_store": false},
+          "drop_controls": [
+            {"case": "created-only", "posts": 2, "gets": 0, "exit_code": 0, "observed": "One same-model POST retry returned OK."},
+            {"case": "reasoning-only-documented-config", "posts": 1, "gets": 0, "exit_code": 1, "observed": "store=true; visible incomplete-stream error and no final text."},
+            {"case": "visible-text-drop", "posts": 1, "gets": 0, "exit_code": 1, "observed": "Already emitted partial OK, followed by a terminal incomplete-stream error. No replay."},
+            {"case": "storage-capable-without-opt-in", "posts": 1, "gets": 0, "exit_code": 1, "observed": "Scratch-only compat.storeResponses=true, no effective storage opt-in; store=false and no final text."},
+            {"case": "reasoning-only-explicit-storage-opt-in", "posts": 1, "gets": 2, "get_statuses": [404, 200], "exit_code": 0, "observed": "Scratch-only compat.storeResponses=true and PI_MUSE_STORE_RESPONSES=1: adopted the matching terminal result and printed RESUMED. No second POST or route change."}
+          ]
+        },
+        {
+          "id": "provider-caps-queue-before-http-dispatch",
+          "passed": true,
+          "method": "N held POSTs plus one independent stock process in a shared isolated config root; unconstrained threaded stub. With only the owned daemon socket allowed in addition to loopback, the excess process stayed alive and did not reach HTTP while the first N were held (up to four seconds of observation). After release all exited 0 and printed OK. The new daemon wait does not produce the old local wait message; the HTTP count is the oracle.",
+          "providers": [
+            {"id": "ninfer-beta", "limit": 2, "processes": 3, "requests_before_release": 2, "total_requests": 3},
+            {"id": "ninfer-native-4090", "limit": 1, "processes": 2, "requests_before_release": 1, "total_requests": 2},
+            {"id": "ninfer-native-3090", "limit": 2, "processes": 3, "requests_before_release": 2, "total_requests": 3},
+            {"id": "ninfer-main", "limit": 2, "processes": 3, "requests_before_release": 2, "total_requests": 3},
+            {"id": "ninfer-heavy", "limit": 1, "processes": 2, "requests_before_release": 1, "total_requests": 2}
+          ],
+          "daemon_refusal_control": "When the network sandbox also denied the owned Unix socket, all five 19.4.4 cases dispatched N+1 before release. OMP logged that daemon slots were unavailable (Operation not permitted) and used per-process caps. The same no-IPC control on 18.20.2 kept each cap across processes and emitted its client wait log. This is a real conditional behavior change, not a normal launch failure in the tested macOS configuration."
+        },
+        {
+          "id": "rendered-system-prompt-and-read-tool-fingerprints",
+          "passed": true,
+          "command": "For each of \"$OMP18\" and \"$OMP\": --version; -p --auto-approve --no-extensions --mode json --model ninfer-beta/q38-ninfer --thinking low --max-time 15s --no-session --tools read 'Reply with the exact text OK.'",
+          "method": "Same isolated home, work directory, model and environment; version and turn exits were all 0 and both synthetic turns returned OK. System text is instructions followed by system/developer input text, joined with two newlines. Canonical system projection hashes UTF-8 sorted-key compact JSON of {instructions,messages}; tools use the same serialization of the complete tools array.",
+          "versions": [
+            {"version": "18.20.2", "rendered_system_text_bytes": 5949, "rendered_system_text_sha256": "64def6ec8b12170846350cfd7968c5e9938fb29270abdc6ed8bf690a070377fb", "canonical_system_bytes": 6088, "canonical_system_sha256": "3f45c58157b6b82796218a55fc7b12d9c19147f5f43835844b34b58d64d2b40a", "canonical_tools_bytes": 1736, "canonical_tools_sha256": "2b83b9bd4abf14bb7aa480ee5d577f9b7ef41236dfa29a41ee62048a4393501a"},
+            {"version": "19.4.4", "rendered_system_text_bytes": 10601, "rendered_system_text_sha256": "39dccc64149e79e78e66ac275cab3b6bcf56bb4e9c4037ac9c6f87411748bb65", "canonical_system_bytes": 10769, "canonical_system_sha256": "b2548cb85f7d75fab3d523d502829833355293a309ccffe21558fbd730c32f84", "canonical_tools_bytes": 2069, "canonical_tools_sha256": "f422e30721f6477b928d5f6a0d07cbac7bbc76dcad7542cb0b6e548fd08b5fa7"}
+          ],
+          "interpretation": "The rendered system text grew 4652 UTF-8 bytes and the read tool projection changed. This does not establish a token-count change of that size, tool-execution equivalence on other platforms, cache impact or model quality."
+        }
+      ],
+      "runs": [
+        {"evidence": "client-acceptance.json", "sha256": "fb6068f95f261abddbcf4a82fe065dbc475332bee885d30b8ba537d0e5f8af54", "kind": "ten-second control receipt; exit 1 on outer timeout"},
+        {"evidence": "client-acceptance-full.json", "sha256": "56fd56d6b0457ff268e93560d8734603d266c44cf7cc0fba7a33017b92fee366", "kind": "stock client tool, continuation, restart and outage receipt; exit 0 (7/7)"},
+        {"evidence": "review_probes.py", "sha256": "36a0cb2c72e26ca87770721fc44acc1ffb957e4d5a0e08c8ee6030b42396ecd2", "kind": "retained local fixture driver; python3 \"$SCRATCH/review_probes.py\" --omp \"$OMP\" --baseline \"$OMP18\" --section \"$SECTION\" --out \"$SCRATCH/$SECTION\"; base, history, wire and caps each exited 0"},
+        {"evidence": "base/result.json", "sha256": "1f5bf3aa756107c03f2ab5fb6c9df6224b20b27c6938a8709f016b4b17124c9f", "kind": "fragment and settings receipts, fresh rejection cases and two prompt captures"},
+        {"evidence": "history/result.json", "sha256": "fc3a182c28886b87e7e9cd9faafdb910214c48cfe742d9349e3a367a6481edd3", "kind": "four retained-history case receipts with request attribution"},
+        {"evidence": "wire/result.json", "sha256": "d17e1245d4bab470bb104f875b5376020d4d7bb9845fd0a2107548ae5361b58c", "kind": "wire effort and drop controls; cold-process continuation in this run did not reuse an anchor"},
+        {"evidence": "effort-extra/result.json", "sha256": "88a1d83186ebf9249d99b57777437e3da9f04fe247e60e2e6f5ce102b7cc5565", "kind": "explicit high and force-off capture; both stock invocations exited 0"},
+        {"evidence": "caps/result.json", "sha256": "bf4e58d4ad8f7bc69d4dd350965c83ae2e76a002b455ac4590f5cfc5b7c3cb11", "kind": "19.4.4 negative IPC control; exit 0 for the driver and children, N+1 reached the stub before release"},
+        {"evidence": "cap-ipc/result.json", "sha256": "fc180c3ab3a0aef1ae08e51c4bddb1385e4491330ab865f468472d4169eed146", "kind": "same caps command with --out \"$SCRATCH/cap-ipc\" and owned daemon socket available; exit 0"},
+        {"evidence": "cap-old/result.json", "sha256": "ded00d2fc5bd21c1a7c59df2328db44926a8324c9c73a387ab620dfbf53a3a46", "kind": "same caps command with --omp \"$OMP18\" --out \"$SCRATCH/cap-old\" and no daemon IPC; exit 0"},
+        {"evidence": "extra_probes.py", "sha256": "a23babce322687975e06d197d0f5fa4a51a4e26b3b510a0d55e1490053b0fdc4", "kind": "retained local fixture driver; python3 \"$SCRATCH/extra_probes.py\" --omp \"$OMP\" --out \"$SCRATCH/extra\"; owned daemon IPC allowed, exit 0"},
+        {"evidence": "extra/result.json", "sha256": "1f21b637488346972a279e07ece43b65bdcfcf5e97b22810b860a1158726b08c", "kind": "six model selectors, same-process stale circuit breaker and storage-capable no-opt-in control"},
+        {"evidence": "opt/result.json", "sha256": "99eb7a98f8fe5ed02cb927c8cd4ec2a5c684a5304de16434eb875b76e10f4a79", "kind": "same extra command with PI_MUSE_STORE_RESPONSES=1 and --out \"$SCRATCH/opt\"; exit 0, terminal resume after 404"}
+      ],
+      "scope_limit": "No live documented route, Windows/Linux client execution, preserved production session, real compaction/control recall, GPU work or warm-prefix/quality measurement. These are executable mock checks, not qualification, acceptance transfer, a client re-pin or compatibility authority."
+    }
+  },
+  "behavior_review": [
+    {
+      "id": "responses-effort-mapping-and-explicit-none",
+      "predicate": "Both tags honor the explicit model effort vocabulary and both already implement forceReasoningOff as reasoning.effort=none. Observed in 19.4.4: low/medium/xhigh pass through, high selects medium, ordinary off selects low, and explicit external thinking sends none. The new unknown-dialect learning path is for OpenAI Chat Completions, not the configured Responses adapter. Configuration-update items are not enabled here.",
+      "lane_effect": "The shipped Responses parser accepts none, minimal, low, medium, high, xhigh and max syntactically and returns HTTP 400 for malformed/unknown values. The Qwen translation sets enable_thinking=false for none, overriding the server default and taking `none` off the template's enabled-tier path. Enabled tiers can normalize to the nearest supported template tier; this is not a claim that arbitrary tiers have equivalent reasoning behavior. No engine rejection of none is implied by the source. Client handling of a recognized effort rejection is a same-endpoint wire retry guarded by attempted values, not a provider/model fallback.",
+      "action": "Retain [low,medium,xhigh] and keep external thinking opt-in. Re-observe actual effort and usage in release acceptance, not just the selected mock wire values.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/7c49c11aa5bbaf3f418406583096168ad5b8c6dc/packages/ai/src/providers/openai-shared.ts#L4338-L4356",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-shared.ts#L4477-L4557",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-reasoning-fallback.ts#L387-L407",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1016-L1042",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/translate.cpp#L146-L180",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/models/common/qwen/frontend/chat_template.cpp#L86-L107"
+      ]
+    },
+    {
+      "id": "no-encrypted-include-or-reasoning-summary",
+      "predicate": "The explicit includeEncryptedReasoning=false and supportsReasoningSummary=false still suppress auto-populated include and reasoning.summary, including when high effort is selected. The new reasoningSummaryDefault applies only when compat permits a summary. Explicit caller include/extraBody could bypass these default omissions; the product fragments do not do that.",
+      "lane_effect": "The engine rejects a nonempty include with 400 include_not_supported and non-null summary/generate_summary/context/mode with 400 reasoning_option_not_supported. The Responses history parser supports raw reasoning_text items, not summary-only/encrypted-only replay. Normal local requests omit the unsupported fields; a product misconfiguration would fail locally rather than silently request a different provider.",
+      "action": "Keep both explicit false settings. Inspect raw reasoning and tool-call/result pairing in fresh stateful acceptance instead of enabling encrypted or summary replay.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-shared.ts#L4477-L4557",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L337-L374",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1016-L1042",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1289-L1300"
+      ]
+    },
+    {
+      "id": "stateful-create-delta-and-stale-anchor",
+      "predicate": "With the inherited PI_OPENAI_STATEFUL override cleared, compat.statefulResponses=true still permits chaining and forces store=true on a chainable request. Prefix mismatch sends full input; a previous_response_not_found rejection causes one full replay and clears the anchor. Three stale rejections disable chaining for that session. A stopped/restarted stub and new-process transcript resume passed separately; the stale-anchor control proved the same-process wire branch.",
+      "lane_effect": "The shipped engine accepts boolean store and a nonempty previous_response_id (400 for malformed values), resolves the parent in the appropriate session/store and returns HTTP 404 previous_response_not_found when the parent cannot be restored. The client recognizes that code and the replay drops previous_response_id; it does not loop on the missing ID or switch providers. Cache/checkpoint durability is unproven by a local fake.",
+      "action": "Keep statefulResponses=true; re-prove restart and stale-anchor/full-history behavior with real accepted route state.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L553-L566",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L614-L650",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L1170-L1216",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_state.cpp#L144-L178"
+      ]
+    },
+    {
+      "id": "dropped-sse-result-polling-is-not-chaining",
+      "predicate": "Both tags already contain the dropped-SSE GET poll. A captured response ID and nonempty reasoning without visible text or tool output are required. More importantly, the gate is storesResponsesServerSide, which requires the distinct compat.storeResponses capability and a storage opt-in. The documented fragments lack that capability; wire store=true from chaining does not activate the GET. Under explicit scratch opt-in the mock returned 404 then 200 and OMP adopted the matching result. The poll tolerates 404/5xx/transport errors with five-second intervals, no more than 24 polls in 120 seconds per recovery, and each attempt capped at 30 seconds or the remaining budget. Other 4xx, mismatched IDs or a failed/cancelled terminal result stop the poll.",
+      "lane_effect": "The shipped route does implement authenticated GET /v1/responses/{id}: 200 JSON for a stored response, 404 response_not_found for a missing/unpublished or wrong-session record, 401 for bad credentials and 400 for unsupported retrieval queries. It is not event-stream replay: on the streaming path ca4c3917 publishes the stored result only after generation finishes and cancels on detected disconnect. A drop before publication can therefore leave repeated 404s if polling is enabled. On the shipped settings the reasoning-only drop fails visibly without poll or POST replay; a created-only drop can retry once before any replay-unsafe output. All paths stay on the configured local base URL.",
+      "action": "Do not opt in to stored-result polling for NInfer merely because stateful chains use store=true. Keep the synthetic drop controls separate from real server disconnect and checkpoint acceptance.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/7c49c11aa5bbaf3f418406583096168ad5b8c6dc/packages/ai/src/providers/openai-responses.ts#L254-L379",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses-state.ts#L45-L66",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L263-L381",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/http_server.cpp#L384-L410",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/http_server.cpp#L502-L526",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_http.cpp#L462-L557",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_http.cpp#L595-L618"
+      ]
+    },
+    {
+      "id": "structured-output-parallel-tools-and-strictness",
+      "predicate": "Neither buildParams nor applyCommonResponsesSamplingParams adds text.format/json_schema or parallel_tool_calls for ordinary local turns; callers can explicitly inject those through extraBody, which the fragments do not use. text.verbosity is gated on an official endpoint. Loopback Responses strict-tool support defaults false at both tags, so convertTools omits both true and false flags on these routes. 19.4.4 can quarantine an invalid tool schema; that is a local tool-surface change, not a model switch.",
+      "lane_effect": "The engine accepts text, json_object and the flat Responses json_schema object (name and schema; optional description and boolean strict). Wrong shapes or unsupported/unsatisfiable schemas produce HTTP 400 rather than silent fallback. parallel_tool_calls is boolean, defaults true, and false constrains tool selection to non-parallel; wrong type returns 400. Function strict defaults false, accepts booleans, and strict schema errors remain 400. None of these optional controls is necessary for the documented tool route; they did not appear in the recorded payloads.",
+      "action": "Do not broaden the fragments. Re-run real tool execution and result pairing, not just tool advertisement, in acceptance.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L1772-L1894",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-responses.ts#L2075-L2106",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/providers/openai-shared.ts#L4428-L4469",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L684-L730",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1044-L1065",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1126-L1144",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/request_validation.cpp#L54-L108"
+      ]
+    },
+    {
+      "id": "output-token-clamp",
+      "predicate": "Both catalog tags already opt loopback Responses into the advertised model output clamp. The 19.4.4 builder bounds max_output_tokens by the model limit rather than using the generic 64k ceiling as the local cap. All six model-row requests advertised 32768; summary requests used smaller limits.",
+      "lane_effect": "The engine uses a default if omitted, returns 400 for negative or malformed max_output_tokens, and passes a nonnegative request to engine execution, which separately bounds it by available context. A bounded client request does not assert the engine can always emit that many tokens and does not trigger a provider fallback.",
+      "action": "Preserve the explicit maxTokens and context values. Measure real context and generated usage in acceptance rather than interpreting the wire cap as reserved capacity.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/7c49c11aa5bbaf3f418406583096168ad5b8c6dc/packages/catalog/src/compat/resolve.ts#L804-L820",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/catalog/src/compat/resolve.ts#L830-L859",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_request.cpp#L1348-L1355",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/serve_options.h#L15-L18"
+      ]
+    },
+    {
+      "id": "overflow-413-and-local-recovery",
+      "predicate": "The shipped over-context failure is HTTP 400 with context_length_exceeded and Responses param input; transport payload rejection is HTTP 413 with request_too_large. The new client preserves overflow code evidence as well as text classification. Both complete 400 bodies classified as overflow; only the proposed OpenAI-style wording worked without the code. Explicit payload 413 was payload-only; bare 413 was dual-flagged. The engine's /responses/compact handler returns 400 compaction_not_supported; the observed recovery used local transcript maintenance and ordinary /responses calls, not server compaction.",
+      "lane_effect": "Irreducible fresh requests emitted errors and stopped, while reclaimable retained history continued on the same local model. Token overflow can rewrite retained history; payload recovery excludes media methods and stops on no-progress rather than re-sending indefinitely without a rewrite. The product has not configured a compaction or context-promotion alternate model. The synthetic continuation is not evidence that real byte rejection is always recoverable.",
+      "action": "Keep the structured overflow code and the separate trigger-specific fail-closed oracles. Prove real compaction progress and control recall during acceptance; do not require zero additional POSTs for compactable history.",
+      "sources": [
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/generation_errors.cpp#L60-L64",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/http_server.cpp#L139-L160",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_http.cpp#L50-L54",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/openai_responses_http.cpp#L674-L682",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/error/flags.ts#L128-L172",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/coding-agent/src/session/session-maintenance.ts#L3599-L3667"
+      ]
+    },
+    {
+      "id": "bounded-retries-versus-daemon-admission",
+      "predicate": "retry.enabled=false and retry.modelFallback=false suppress session retry and model chains, not adapter transport attempts or automatic maintenance. The Responses HTTP transport has six total attempts per opening on eligible network/408/429/5xx failures; 19.4.4 also treats EPROTO/TLS handshake failures as transient. SSE permits one replay-safe transient retry, distinct bounded compatibility retries, and one same-options thinking-loop continuation before a second loop fails. Local stream-idle and caller abort controls are separate from request-count bounds; this does not assert a global turn deadline. The stopped-listener mock exited visibly without a provider/model switch.",
+      "lane_effect": "The engine classifies overload as 429, queued timeout/unavailable as 503, disconnect as 499, and numerical failure as 500. Once SSE headers are sent a generation error may instead be carried by response.failed. Local eligible retry traffic remains on the same endpoint; no path assessed switches to cloud. Admission changed from cross-process filesystem slots to per-process slots plus a stock daemon broker: all five limits held with the broker reachable, but when IPC was denied excess processes dispatched to the server. That increases pressure on the engine queue under daemon failure; it is not a route/provider fallback or evidence of normal platform acceptance.",
+      "action": "Keep the current retry and limit settings. Gate release acceptance on actual shared C1/C2 queueing with each installed platform's stock daemon and quantify the no-broker case; do not rely on the configuration listing to prove shared admission.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/utils/openai-http.ts#L27-L137",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/src/utils/thinking-loop.ts#L537-L593",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/coding-agent/src/session/turn-recovery.ts#L2721-L2745",
+        "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/coding-agent/src/daemon/modules/provider-slots.ts#L230-L302",
+        "https://github.com/alphastorm/ninfer/blob/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve/generation_errors.cpp#L77-L105"
+      ]
+    },
+    {
+      "id": "prompt-and-platform-acceptance-not-transferred",
+      "predicate": "The system prompt and advertised read tool changed in the controlled comparison. A shorter JSON projection or a carried flag would not prove prompt-prefix, tool execution, or session compatibility. The engine still receives client-supplied instructions and tools through the same Responses request; the stub did not run the resulting prompt through the engine.",
+      "lane_effect": "The next client can change the prompt prefix and context occupancy on every lane. macOS tool and restart rehearsal does not establish Windows/Linux shell behavior, real model response/tool quality, or post-restart checkpoint restore.",
+      "action": "Bind fresh platform identities and exercise all five documented routes (31 blocks), all three stock-client platforms and composed external-install acceptance. Include real server/process restart, two real compactions with control recall, prompt/cache observations and native-platform shell behavior. No predecessor acceptance transfers.",
+      "sources": [
+        "https://github.com/can1357/oh-my-pi/compare/v18.20.2...v19.4.4",
+        "https://github.com/alphastorm/omp-ninfer/blob/dc708633/docs/RELEASES.md",
+        "https://github.com/alphastorm/omp-ninfer/blob/dc708633/releases/v0.20.0/qualification/client-components.json"
+      ]
+    }
+  ],
+  "verdict": {
+    "host_free_blocker_found": false,
+    "qualification_claimed": false,
+    "new_client_inference_qualification_claimed": false,
+    "predecessor_acceptance_transferred": false,
+    "scope_limit": "Evidence supports evaluating 19.4.4 with the unchanged documented local Responses fragments against the shipped ca4c3917 contract. Forced none is supported by source and was emitted by the macOS client; the polling path is bounded and gated off on the documented configuration. Loss of the local OMP daemon weakens shared admission to per-process limits and requires fresh platform proof. This record neither selects the successor product version nor changes a client pin, authorizes publication, runs a hardware qualification or substitutes for fresh documented routes, platform smoke and external-install acceptance."
+  },
+  "sources": [
+    "https://api.github.com/repos/can1357/oh-my-pi/releases?per_page=100",
+    "https://api.github.com/repos/can1357/oh-my-pi/releases/tags/v19.4.4",
+    "https://api.github.com/repos/can1357/oh-my-pi/commits/v19.4.4",
+    "https://api.github.com/repos/can1357/oh-my-pi/releases/tags/v18.20.2",
+    "https://github.com/can1357/oh-my-pi/compare/v18.20.2...v19.4.4",
+    "https://github.com/can1357/oh-my-pi/releases/tag/v19.4.4",
+    "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/ai/CHANGELOG.md",
+    "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/catalog/CHANGELOG.md",
+    "https://github.com/can1357/oh-my-pi/blob/a9fcb2a51bc7fc9f35796d872ade47c9298e114e/packages/coding-agent/CHANGELOG.md",
+    "https://github.com/alphastorm/ninfer/tree/ca4c39179921e85defa9141db5fff7c2b05d7136/src/serve",
+    "https://github.com/alphastorm/omp-ninfer/blob/dc708633/docs/measurements/2026-11-16-omp-18202-client-upgrade-review.json",
+    "https://github.com/alphastorm/omp-ninfer/blob/dc708633/scripts/client_acceptance.py",
+    "https://github.com/alphastorm/omp-ninfer/blob/dc708633/scripts/stock_omp_session_proof.py",
+    "https://github.com/alphastorm/omp-ninfer/blob/dc708633/examples/manual-tunnel/fail-closed.yml"
+  ]
+}
