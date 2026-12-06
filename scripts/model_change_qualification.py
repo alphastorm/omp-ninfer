@@ -1,4 +1,4 @@
-"""Reduce an explicitly frozen RTX 5090 model-change comparison, without contacting a host."""
+"""Reduce a frozen RTX 5090 model or long-context comparison without contacting a host."""
 from __future__ import annotations
 
 import argparse
@@ -58,6 +58,15 @@ def tools():
                                                               redaction_screen.__file__, speed_gate.__file__))}
 
 
+def comparison_subjects_differ(old, new):
+    if old["model_id"] != new["model_id"] and old["model_artifact_sha256"] != new["model_artifact_sha256"]:
+        return True
+    return (old["model_id"] == new["model_id"] == "q4-ninfer"
+            and old["model_artifact_sha256"] == new["model_artifact_sha256"]
+            and old["config_sha256"] != new["config_sha256"]
+            and old["profile_sha256"] != new["profile_sha256"])
+
+
 def validate_plan(plan, root):
     check(plan["mode"] == "model-change" and plan["lane"] == "rtx5090" and
           plan["schema_version"] == 1 and plan["phase"] in ("bring-up", "release-qualification"),
@@ -84,8 +93,8 @@ def validate_plan(plan, root):
               re.fullmatch(r"ghcr\.io/alphastorm/[a-z0-9._/-]+@sha256:[0-9a-f]{64}",
                            subject["image_reference"]), "invalid model, source or image identity")
     old, new = (subjects[name] for name in ARM.values())
-    check(old["model_id"] != new["model_id"] and old["model_artifact_sha256"] != new["model_artifact_sha256"],
-          "model-change requires a different public model and weight artifact")
+    check(comparison_subjects_differ(old, new),
+          "model-change requires a different public model and weight artifact, or distinct configurations of Qwen4")
     release = plan["predecessor_release"]
     check(all(re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", plan[k])
               for k in ("predecessor_release", "release")) and plan["release"] != release,

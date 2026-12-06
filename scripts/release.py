@@ -351,7 +351,8 @@ class ReleaseDriver:
         return path
 
     def declared(self, group: str, path: str) -> bool:
-        if group == "lane-pin" and path in ("examples/manual-tunnel/models.fragment.yml",
+        if group == "lane-pin" and path in ("examples/manual-tunnel/fail-closed.yml",
+                                            "examples/manual-tunnel/models.fragment.yml",
                                             "examples/windows-docker-local/models.fragment.yml"):
             return True
         if group == "guide":
@@ -623,6 +624,7 @@ class ReleaseDriver:
         return values
 
     def validate_stage_inputs(self) -> None:
+        from release_profiles import QWEN4_LONG_CONTEXT_LOG_SCHEMA, uses_qwen4_long_context
         from verify_release import MODEL_CHANGE_PLAN_ID
 
         private = self.state["private"]
@@ -651,8 +653,17 @@ class ReleaseDriver:
                 raise ReleaseError("re-cut rtx5090-container requires --lane-receipt rtx5090=PATH")
             if "-qwen4-5090-" in runtime["release_tag"]:
                 previous = read_json(self.plan_path.parent.parent / self.plan["predecessor"] / "manifest.json")
-                if (previous["runtime_identity"]["public_model_id"] != "q4-ninfer"
-                        or any(row["id"] == MODEL_CHANGE_PLAN_ID for row in self.plan["decisions"])):
+                old_runtime = previous["runtime_identity"]
+                compare = (old_runtime["public_model_id"] != "q4-ninfer"
+                           or any(row["id"] == MODEL_CHANGE_PLAN_ID for row in self.plan["decisions"]))
+                if not compare:
+                    values = self.stage_values()
+                    if "config_sha" in values and values["config_sha"] != old_runtime.get("configuration_sha256"):
+                        template = values.get("lane_template")
+                        compare = (uses_qwen4_long_context(old_runtime) or (
+                            template is not None and read_json(Path(template)).get("request_log_schema_version")
+                            == QWEN4_LONG_CONTEXT_LOG_SCHEMA))
+                if compare:
                     self.private_path("model_change")
         elif any(name in private for name in (
                 "runtime_publication", "runtime_artifacts", "runtime_build_identity", "runtime_rc", "runtime_base",

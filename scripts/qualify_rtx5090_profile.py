@@ -33,7 +33,10 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _probe_request_options import add_request_options_argument, request_options_binding  # noqa: E402
-from fleet_probe import Lane, now, required_counter, wait_ready  # noqa: E402
+from fleet_probe import IDENTITY_KEYS, Lane, now, required_counter, wait_ready  # noqa: E402
+from release_profiles import QWEN4_LONG_CONTEXT_LOG_SCHEMA, uses_qwen4_long_context  # noqa: E402
+from restore_probe import output_text  # noqa: E402
+from run_mtp_ablation import AblationError, request_identity, request_log_schema, require_terminal_log_schema  # noqa: E402
 
 REQUEST_GATES = ("prefill", "decode", "protocol")
 EXPECTED_LONG = "ORCHID=493817; COLOR=COBALT"
@@ -59,24 +62,43 @@ def vram_mib(cmd: str | None) -> int | None:
         return None
 
 
-def request_done_records(log_cmd: str | None) -> list[dict[str, Any]]:
-    if not log_cmd:
-        return []
+def request_log_records(log_cmd: str) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    starts = {}
     records = []
     for line in run_cmd(log_cmd, 300).splitlines():
         try:
             record = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if not isinstance(record, dict):
+            continue
         if record.get("event") == "request_done":
             records.append(record)
-    return records
+        elif record.get("event") == "server_start" and isinstance(instance := record.get("server_instance_id"), str):
+            starts[instance] = record
+    return starts, records
+
+
+def prefill_log_schema(record: dict[str, Any] | None, starts: dict[str, dict[str, Any]],
+                       identity: dict[str, Any], prefill: dict[str, Any]) -> int:
+    if record is None:
+        raise AblationError("request log omitted the qualification prefill")
+    instance = record.get("server_instance_id")
+    start = starts.get(instance) if isinstance(instance, str) else None
+    logged_identity = start.get("identity") if start is not None else None
+    if (start is None or not isinstance(logged_identity, dict)
+            or any(logged_identity.get(key) != identity[key] for key in IDENTITY_KEYS)):
+        raise AblationError("qualification prefill log has no server_start matching the runtime identity")
+    schema = request_log_schema(start)
+    require_terminal_log_schema(record, start)
+    if any(record.get("result", {}).get(key) != prefill[key] for key in ("prompt_tokens", "completion_tokens")):
+        raise AblationError("qualification prefill log does not match generation usage")
+    return schema
 
 
 def find_decode_record(records: list[dict[str, Any]], prompt_tokens: int | None,
                        completion_tokens: int | None) -> dict[str, Any] | None:
-    # The request log numbers requests per process and does not echo the client's
-    # ninfer_request_id, so the decode request is matched by its exact token shape.
+    # Historical request logs do not echo the client ID; match the exact token shape.
     for record in reversed(records):
         result = record.get("result", {})
         if (result.get("prompt_tokens") == prompt_tokens
@@ -89,24 +111,67 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def near_ceiling_prompt_band(window: int) -> tuple[int, int]:
+    """Match the counted fixture builder's window minus reserve, approached from below."""
+    target = window - 4096
+    return target - 256, target
+
+
 def gate_long_context(lane: Lane, fixture: Path, vram_cmd: str | None, *,
-                      request_options: dict[str, Any] | None = None) -> dict[str, Any]:
-    messages = json.loads(fixture.read_text(encoding="utf-8"))
+                      request_options: dict[str, Any] | None = None,
+                      minimum_prompt_tokens: int = 0, maximum_context_tokens: int | None = None,
+                      prompt_band: tuple[int, int] | None = None,
+                      request_id: str | None = None) -> dict[str, Any]:
+    fixture_data = json.loads(fixture.read_text(encoding="utf-8"))
+    counted = isinstance(fixture_data, dict) and fixture_data.get("artifact_type") == "omp_ninfer_counted_responses_fixture"
+    expected, expected_count = EXPECTED_LONG, None
+    if counted:
+        if request_options:
+            raise ValueError("counted fixture prefill cannot override the counted request")
+        if maximum_context_tokens is not None and maximum_context_tokens != fixture_data["maximum_context_tokens"]:
+            raise ValueError("counted fixture ceiling must match the candidate context ceiling")
+        maximum_context_tokens = fixture_data["maximum_context_tokens"]
+        minimum_prompt_tokens = max(minimum_prompt_tokens, fixture_data["minimum_prompt_tokens"])
+        expected, expected_count = fixture_data["expected_output"], fixture_data["counted_prompt_tokens"]
+        if fixture_data["request"]["model"] != lane.model:
+            raise ValueError("counted fixture must use the candidate model")
+        payload = {**fixture_data["request"], "max_output_tokens": 128, "temperature": 0, "store": False}
+        path = "/v1/responses"
+    else:
+        payload = {"model": lane.model, "messages": fixture_data, "max_completion_tokens": 128,
+                   "temperature": 0, "reasoning_effort": "none"}
+        path = "/v1/chat/completions"
+    if prompt_band is not None:
+        minimum_prompt_tokens = max(minimum_prompt_tokens, prompt_band[0])
+    if request_id is not None:
+        payload.update(ninfer_session=lane.session, ninfer_request_id=request_id)
     started = now()
-    payload = {"model": lane.model, "messages": messages, "max_completion_tokens": 128,
-               "temperature": 0, "reasoning_effort": "none"}
     if request_options:
         payload.update(request_options)
-    document = lane._request("/v1/chat/completions", payload, timeout=1800.0)
+    document = lane._request(path, payload, timeout=1800.0)
     elapsed = now() - started
-    content = document["choices"][0]["message"]["content"].strip()
-    usage = document["usage"]
+    content = output_text(document).strip() if counted else document["choices"][0]["message"]["content"].strip()
+    usage = ({"prompt_tokens": document["usage"]["input_tokens"], "completion_tokens": document["usage"]["output_tokens"]}
+             if counted else document["usage"])
+    completion_budget = payload["max_output_tokens" if counted else "max_completion_tokens"]
+    if counted:
+        completion_budget = max(completion_budget, fixture_data["reserved_tokens"])
+    count_matches = expected_count is None or usage["prompt_tokens"] == expected_count
+    size_passed = (usage["prompt_tokens"] >= minimum_prompt_tokens
+                   and (prompt_band is None or (type(usage["prompt_tokens"]) is int
+                                                and usage["prompt_tokens"] <= prompt_band[1]))
+                   and (maximum_context_tokens is None
+                        or usage["prompt_tokens"] + completion_budget <= maximum_context_tokens))
     return {
-        "status": "passed" if content == EXPECTED_LONG else "failed",
+        "status": "passed" if content == expected and size_passed and count_matches else "failed",
         "fixture_sha256": sha256_file(fixture),
+        "minimum_prompt_tokens": minimum_prompt_tokens,
+        "maximum_context_tokens": maximum_context_tokens,
+        "context_size_passed": size_passed,
+        "counter_matches_generation": count_matches,
         "prompt_tokens": usage["prompt_tokens"],
         "completion_tokens": usage["completion_tokens"],
-        "exact_output": content == EXPECTED_LONG,
+        "exact_output": content == expected,
         "output": content,
         "wall_s": round(elapsed, 3),
         "tokens_per_second_wall": round(usage["prompt_tokens"] / elapsed, 1),
@@ -209,12 +274,20 @@ def main() -> int:
     parser.add_argument("--api-key-file", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--long-fixture", type=Path, required=True)
+    parser.add_argument("--minimum-prompt-tokens", type=int, default=0,
+                        help="fail the long-context gate if server usage reports fewer prompt tokens")
+    parser.add_argument("--maximum-context-tokens", type=int,
+                        help="candidate context ceiling, including reserved completion tokens")
     parser.add_argument("--restart-cmd")
-    parser.add_argument("--log-cmd")
+    parser.add_argument("--log-cmd", help="command printing JSONL; required for Qwen4 long context, "
+                        "including server_start and the qualification prefill")
     parser.add_argument("--vram-cmd")
     parser.add_argument("--receipt", type=Path, required=True)
     add_request_options_argument(parser, gates=REQUEST_GATES)
     args = parser.parse_args()
+    if (args.minimum_prompt_tokens < 0 or (args.maximum_context_tokens is not None
+            and not 0 <= args.minimum_prompt_tokens <= args.maximum_context_tokens - 128)):
+        parser.error("prompt floor must fit the context ceiling with 128 completion tokens reserved")
     api_key = Path(args.api_key_file).expanduser().read_text(encoding="utf-8").strip()
     binding = request_options_binding(args.request_options_json, api_key)
     options = args.request_options_json or {}
@@ -228,6 +301,15 @@ def main() -> int:
 
     lane = lane_for("status")
     status_before = lane.status()
+    runtime = status_before["runtime"]
+    window = runtime.get("max_context")
+    long_context = uses_qwen4_long_context({"public_model_id": runtime.get("public_model_id"),
+                                          "maximum_context_tokens": window})
+    if long_context:
+        if args.maximum_context_tokens is not None and args.maximum_context_tokens != window:
+            parser.error("--maximum-context-tokens must match the running Qwen4 context ceiling")
+        if not args.log_cmd:
+            parser.error("Qwen4 long-context qualification requires --log-cmd")
     receipt: dict[str, Any] = {
         "artifact_type": "omp_ninfer_rtx5090_profile_gates",
         "schema_version": 1,
@@ -240,8 +322,12 @@ def main() -> int:
     if binding is not None:
         receipt["request_options"] = binding
     lanes = {gate: lane_for(gate) for gate in REQUEST_GATES}
+    prefill_request = hashlib.sha256(f"prefill-{lanes['prefill'].session}".encode()).hexdigest() if long_context else None
     receipt["gates"]["prefill_curve"] = gate_long_context(
-        lanes["prefill"], args.long_fixture, args.vram_cmd, request_options=options.get("prefill"))
+        lanes["prefill"], args.long_fixture, args.vram_cmd, request_options=options.get("prefill"),
+        minimum_prompt_tokens=args.minimum_prompt_tokens,
+        maximum_context_tokens=window if long_context else args.maximum_context_tokens,
+        prompt_band=near_ceiling_prompt_band(window) if long_context else None, request_id=prefill_request)
     print("prefill_curve", json.dumps(receipt["gates"]["prefill_curve"]), flush=True)
     decode_request = hashlib.sha256(f"decode-{lanes['decode'].session}".encode()).hexdigest()
     receipt["gates"]["decode"] = gate_decode(lanes["decode"], decode_request, request_options=options.get("decode"))
@@ -249,18 +335,30 @@ def main() -> int:
     receipt["gates"]["agent_protocol"] = gate_agent_protocol(
         lanes["protocol"], args.restart_cmd, request_options=options.get("protocol"))
     print("agent_protocol", json.dumps(receipt["gates"]["agent_protocol"]), flush=True)
-    try:
-        records = request_done_records(args.log_cmd)
-    except (subprocess.SubprocessError, OSError) as error:
-        records = []
-        receipt["log_join_error"] = str(error)[:300]
+    starts, records = {}, []
+    if args.log_cmd:
+        try:
+            starts, records = request_log_records(args.log_cmd)
+        except (subprocess.SubprocessError, OSError) as error:
+            receipt["log_join_error"] = str(error)[:300]
     decode_record = find_decode_record(
         records, receipt["gates"]["decode"]["prompt_tokens"], receipt["gates"]["decode"]["completion_tokens"])
-    prefill_records = [r for r in records
-                       if r.get("result", {}).get("prompt_tokens") == receipt["gates"]["prefill_curve"]["prompt_tokens"]]
-    if prefill_records:
-        last = prefill_records[-1]
-        receipt["gates"]["prefill_curve"].update({
+    prefill = receipt["gates"]["prefill_curve"]
+    if long_context:
+        last = next((r for r in reversed(records) if request_identity(r) == prefill_request), None)
+        try:
+            schema = prefill_log_schema(last, starts, receipt["identity"], prefill)
+            receipt["request_log_schema_version"] = schema
+            if schema != QWEN4_LONG_CONTEXT_LOG_SCHEMA:
+                receipt["log_join_error"] = f"expected request log schema {QWEN4_LONG_CONTEXT_LOG_SCHEMA}, observed {schema}"
+        except AblationError as error:
+            receipt.setdefault("log_join_error", str(error))
+            last = None
+    else:
+        last = next((r for r in reversed(records)
+                     if r.get("result", {}).get("prompt_tokens") == prefill["prompt_tokens"]), None)
+    if last is not None:
+        prefill.update({
             "server_prefix_cache_hit_tokens": last["result"].get("prefix_cache_hit_tokens"),
             "server_prefix_reuse_path": last["result"].get("prefix_reuse_path"),
             "server_computed_prefill_tokens": last["result"].get("computed_prefill_tokens"),
@@ -286,7 +384,8 @@ def main() -> int:
                 round(result["completion_tokens"] / rounds, 2) if rounds else None),
             "speculative": speculative,
         })
-    receipt["status"] = "passed" if all(
+    schema_passed = not long_context or receipt.get("request_log_schema_version") == QWEN4_LONG_CONTEXT_LOG_SCHEMA
+    receipt["status"] = "passed" if schema_passed and all(
         g.get("status", "passed") == "passed" for g in receipt["gates"].values()) else "failed"
     receipt["vram_used_mib_final"] = vram_mib(args.vram_cmd)
     receipt["transient_retries"] = sum(l.retries for l in lanes.values())

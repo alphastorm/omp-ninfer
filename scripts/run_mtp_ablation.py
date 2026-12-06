@@ -1109,9 +1109,27 @@ def request_log_schema(start: Mapping[str, Any]) -> int:
     ):
         raise AblationError("configuration requires a request-log server_start record, not status")
     version = start.get("schema_version")
-    if type(version) is not int or version not in {17, 27, 28, 29, 30, 34}:
+    if type(version) is not int or version not in {17, 27, 28, 29, 30, 34, 35}:
         raise AblationError("server_start has an unsupported request-log schema_version")
     return version
+
+
+def require_terminal_log_schema(record: Mapping[str, Any], start: Mapping[str, Any]) -> None:
+    """A correlated terminal cannot use a different wire schema than its server_start."""
+    version = start["schema_version"]
+    if version >= 34 or "schema_version" in record:
+        if (type(record.get("schema_version")) is not int or record["schema_version"] != version
+                or record.get("artifact_type") != start["artifact_type"]):
+            raise AblationError("request terminal log schema differs from server_start")
+
+
+def require_no_numerical_failure(record: Mapping[str, Any]) -> None:
+    """A resumed request cannot erase a matched schema-35 numerical failure."""
+    version = record.get("schema_version")
+    if record.get("event") == "request_error" and type(version) is int and version == 35:
+        error = record.get("error")
+        if isinstance(error, dict) and error.get("code") == "numerical_failure":
+            raise AblationError("server log recorded numerical_failure for a matched trace request")
 
 
 def safe_configuration_section(
@@ -1127,7 +1145,9 @@ def safe_configuration_section(
         UPSTREAM_CONFIGURATION_REQUIRED[section] if upstream
         else SAFE_CONFIGURATION_REQUIRED[section]
     )
-    if schema_version == 34:
+    # Fork 165e671e changes only request_error.error in schema 35; startup fields
+    # are byte-for-byte schema 34. Unknown future schemas and fields still fail.
+    if schema_version in (34, 35):
         included, excluded = SCHEMA34_INCLUDED, SCHEMA34_EXCLUDED
         required = included[section] | excluded[section]
     # The pre-port upstream records have no provenance block or keep-warm option.
@@ -1151,7 +1171,7 @@ def safe_configuration_section(
     if nulls:
         raise AblationError(f"server_start {section} has null configuration fields: {nulls}")
     nested_keys = UPSTREAM_CONFIGURATION_NESTED_KEYS if upstream else CONFIGURATION_NESTED_KEYS
-    if schema_version == 34:
+    if schema_version in (34, 35):
         nested_keys = SCHEMA34_NESTED_KEYS
         if section == "engine":
             pools = result["context_pools"]
@@ -1192,7 +1212,7 @@ def safe_configuration(start: Mapping[str, Any]) -> dict[str, Any]:
 
 def greedy_sampling(start: Mapping[str, Any]) -> bool:
     sampling = start["sampling_defaults"]
-    if request_log_schema(start) == 34:
+    if request_log_schema(start) in (34, 35):
         overrides = sampling.get("server_overrides")
         temperature = overrides.get("temperature") if isinstance(overrides, dict) else None
         return type(temperature) in (int, float) and temperature == 0
@@ -1282,6 +1302,7 @@ def summarize_arm(
                 starts[instance] = record
             request_id = request_identity(record)
             if request_id is not None and request_id in wanted:
+                require_no_numerical_failure(record)
                 latest[request_id] = record
     missing = sorted(set(wanted) - set(latest))
     if missing:
@@ -1382,6 +1403,7 @@ def summarize_arm(
     rows: list[dict[str, Any]] = []
     for request_id, trace in sorted(wanted.items(), key=lambda item: item[1]["step_id"]):
         record = latest[request_id]
+        require_terminal_log_schema(record, starts[record["server_instance_id"]])
         request = record.get("request")
         result = record.get("result")
         timings = record.get("timings_seconds")

@@ -40,6 +40,7 @@ from qualification_bundle import (Bundle, BundleError, IDENTITY_FIELDS, Inputs, 
                                   decisions as bound_decisions, dispositions, field, json_bytes, load_bundles, native_rows,
                                   public_scan, relative, require, sha)
 from release_io import atomic_write, git
+from release_profiles import LANE_TEMPLATE, lane_runtime, uses_qwen4_long_context
 
 ARMS = ("A0", "B1", "B2", "A3")
 SCENARIOS = ("running", "rollback", "repair")
@@ -241,6 +242,9 @@ def admit_outputs(root: Path, release: str, plan_path: Path, directories: dict[s
             plan_path, "/", "wrong release plan or predecessor")
     output_q = {**q, "observed_gates": q["observed_gates"].copy()}
     pending = model_change_outputs(inputs, root, release, manifest, previous, plan, output_q, model_change)
+    if uses_qwen4_long_context(manifest["runtime_identity"]):
+        bind_runtime_receipt(inputs, root, manifest, q["composition"]["behavioral_qualification"],
+                             base / "qualification.json")
     # This scope decision is the frozen comparison plan, supplied by the runtime handoff,
     # not by native bundles. Its bytes and release binding have already been checked above.
     native_decision_plan = ({**plan, "decisions": [item for item in plan["decisions"]
@@ -450,6 +454,26 @@ def deployment_policy(release: str, current: dict[str, Any], previous: dict[str,
     return "advance"
 
 
+def bind_runtime_receipt(inputs: Inputs, root: Path, manifest: dict[str, Any],
+                         behavior: dict[str, Any], file: Path | str) -> dict[str, Any]:
+    receipt = inputs.binding(root, behavior, file)
+    runtime = manifest["runtime_identity"]
+    if uses_qwen4_long_context(runtime):
+        base = f"releases/{manifest['release']}"
+        edge = behavior.get("lane_template")
+        require(behavior.get("repository_path") == f"{base}/qualification/rtx5090.json"
+                and isinstance(edge, dict) and edge.get("repository_path") == f"{base}/{LANE_TEMPLATE}",
+                file, "/composition/behavioral_qualification", "must bind the release-local receipt and lane template")
+        lane = inputs.binding(root, edge, file, "/composition/behavioral_qualification/lane_template")
+        errors = verifier.lane_template_errors(lane)
+        require(not errors, file, "/composition/behavioral_qualification/lane_template", "; ".join(errors))
+        require(all(runtime.get(key) == value for key, value in lane_runtime(lane).items()),
+                file, "/runtime_identity", "differs from the bound lane template")
+        verifier.validate_rtx5090_receipt_identity(manifest, receipt, errors)
+        require(not errors, file, "/composition/behavioral_qualification", "; ".join(errors))
+    return receipt
+
+
 def verify_runtime(inputs: Inputs, root: Path, release: str, manifest: dict[str, Any],
                    q: dict[str, Any], previous: dict[str, Any]) -> None:
     file = f"releases/{release}/qualification.json"
@@ -485,7 +509,7 @@ def verify_runtime(inputs: Inputs, root: Path, release: str, manifest: dict[str,
     ):
         require(packaging.get(qkey) == component.get(mkey), file,
                 "/composition/local_release_packaging/" + qkey, "differs from manifest")
-    receipt = inputs.binding(root, behavior, file)
+    receipt = bind_runtime_receipt(inputs, root, manifest, behavior, file)
     require(receipt.get("status") == "passed" and receipt["identity"]["patch_stack_sha"] == component["source_commit"]
             and receipt["identity"]["binary_sha256"] == component["server_binary_sha256"],
             file, "/composition/behavioral_qualification", "runtime receipt differs")

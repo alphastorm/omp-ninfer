@@ -11,8 +11,9 @@ update:
 startup:
   checkUpdate: false
   setupWizard: false
-# Each provider's limit is its lane's concurrency: the RTX 5090 (ninfer-beta, ninfer-main) serves
-# two requests at once, as does the qualified C2 RTX 3090 (ninfer-native-3090). The RTX 4090
+# Each provider's limit is its selected lane's concurrency. Release promotion updates the
+# RTX 5090 aliases (ninfer-beta, ninfer-main) together; a long-context C1 profile admits one.
+# The qualified C2 RTX 3090 (ninfer-native-3090) serves two requests. The RTX 4090
 # (ninfer-native-4090, ninfer-heavy) stays at one. A request beyond a lane's concurrency waits
 # at the server and expires after its pending timeout: 180 s on the RTX 5090 and C2 RTX 3090,
 # 30 s on the C1 RTX 4090. Native lanes still take turns owning shared port 18082; C2 means two
@@ -24,6 +25,7 @@ startup:
 # deadline, and the summary still runs while you read or type. Raise an RTX 5090 provider to 2
 # only against a v0.9.0 or later server (EXP-077). Every provider id a documented route or the
 # fleet declares is listed: OMP leaves a provider missing here unlimited.
+# Cross-process admission in stock OMP 19.4.4 requires its shared daemon to be reachable.
 providers:
   maxInFlightRequests:
     ninfer-beta: 2

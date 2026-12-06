@@ -30,6 +30,7 @@ assert SPEC is not None and SPEC.loader is not None
 DRIVER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DRIVER)
 from release_io import atomic_write, atomic_write_json
+from release_profiles import client_admission_config
 from verify_release import MODEL_CHANGE_FILES, MODEL_CHANGE_PLAN_ID, PROVENANCE_CLAIM_RE
 
 TOOLS = ("stage_release.py", "aggregate_qualification.py", "bind_native_variant.py",
@@ -239,7 +240,7 @@ class ReleaseDriverTests(unittest.TestCase):
                             "GIT_AUTHOR_EMAIL": "release@example.invalid",
                             "GIT_COMMITTER_EMAIL": "release@example.invalid"}
         self.plan, self.previous, self.authority = plan_fixture(self.root)
-        for name in ("release.py", "release_plan.py", "release_io.py"):
+        for name in ("release.py", "release_plan.py", "release_io.py", "release_profiles.py"):
             atomic_write(self.root / "scripts" / name, (ROOT / "scripts" / name).read_bytes())
         atomic_write(self.root / "scripts" / "stub_support.py",
                      f"PROVENANCE_PATTERN = {PROVENANCE_CLAIM_RE.pattern!r}\n" + SUPPORT)
@@ -779,6 +780,39 @@ class ReleaseDriverTests(unittest.TestCase):
 
     def test_first_lane_pin_preserves_authored_declared_paths(self) -> None:
         self.assert_first_group_preserves_authored_paths("lane-pin")
+
+    def test_lane_pin_commits_shared_admission_config_after_restoring_interrupted_output(self) -> None:
+        relative = "examples/manual-tunnel/fail-closed.yml"
+        config = self.root / relative
+        original = ("providers:\n  maxInFlightRequests:\n"
+                    "    ninfer-beta: 2\n    ninfer-main: 2\n    ninfer-native-3090: 2\n")
+        atomic_write(config, original)
+        self.git("add", "--", relative)
+        self.git("commit", "-qm", "test(release): seed the shared C2 admission config")
+        lane = json.loads((ROOT / "profiles/rtx5090/qwen4-512k-fp8-c1.json").read_bytes())
+        driver = self.driver()
+        DRIVER.run_pipeline(driver, finalize=False, no_suite=True, through="stage")
+        staged = self.git("rev-parse", "HEAD")
+
+        def promote(_group):
+            text = config.read_text(encoding="utf-8")
+            self.assertEqual(text, original)
+            atomic_write(config, client_admission_config(text, lane))
+
+        with mock.patch.object(driver, "run_tools", side_effect=promote), \
+                mock.patch.object(driver, "commit", side_effect=DRIVER.ReleaseError("interrupted lane pin")):
+            with self.assertRaisesRegex(DRIVER.ReleaseError, "interrupted lane pin"):
+                driver.run_group("lane-pin")
+        self.assertEqual(self.git("rev-parse", "HEAD"), staged)
+        self.assertIn("    ninfer-main: 1\n", config.read_text(encoding="utf-8"))
+
+        retry = self.driver()
+        with mock.patch.object(retry, "run_tools", side_effect=promote):
+            retry.run_group("lane-pin")
+        committed = self.git("show", retry.records["lane-pin"]["commit"] + ":" + relative)
+        self.assertEqual(committed.splitlines()[-3:],
+                         ["    ninfer-beta: 1", "    ninfer-main: 1", "    ninfer-native-3090: 2"])
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_first_platform_pin_preserves_authored_declared_paths(self) -> None:
         self.assert_first_group_preserves_authored_paths("platform-pin")
@@ -1516,6 +1550,23 @@ class ReleaseDriverTests(unittest.TestCase):
         args = ("--no-suite", "--runtime-handoff", str(directory), *runtime)
         absent = self.invoke("candidate", *args, success=False)
         self.assertIn("missing private input: --model-change", absent.stderr)
+
+        # A Qwen4 predecessor does not exempt a larger configuration from the comparison.
+        atomic_write_json(predecessor, {**self.previous, "runtime_identity": {
+            "public_model_id": "q4-ninfer", "maximum_context_tokens": 131072, "configuration_sha256": "a" * 64}})
+        self.git("add", "--", predecessor.relative_to(self.root).as_posix())
+        self.git("commit", "-qm", "test(release): keep the model but change context")
+        template = directory / "qwen4-512k-fp8-c1.json"
+        atomic_write(template, (ROOT / "profiles/rtx5090" / template.name).read_bytes())
+        stage_input = directory / "stage-input.json"
+        atomic_write_json(stage_input, {**json.loads(stage_input.read_bytes()),
+                                       "lane_template": template.name, "config_sha": "b" * 64})
+        for path in (template, stage_input):
+            handoff["files"][path.name] = {"bytes": path.stat().st_size, "sha256": DRIVER.file_sha(path)}
+        atomic_write_json(directory / "handoff.json", handoff)
+        absent = self.invoke("candidate", *args, success=False)
+        self.assertIn("missing private input: --model-change", absent.stderr)
+
         card = directory / MODEL_CHANGE_FILES["card"]
         atomic_write_json(card, {"artifact_type": "omp_ninfer_model_change_card"})
         handoff["files"][card.name] = {"bytes": card.stat().st_size, "sha256": DRIVER.file_sha(card)}

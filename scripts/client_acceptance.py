@@ -64,6 +64,33 @@ def documented_model_id(lane):
     return provider_model_id(block.text, ROOT)
 
 
+def container_configuration(root, release, lane):
+    """Read the selected route's release snapshot, bound to its actual launch identity."""
+    from verify_release import argument_value, configuration_identity
+    directory = root / "releases" / release
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    mode = {"rtx5090-macos-client": "manual-ssh-tunnel",
+            "rtx5090-windows-client": "native-windows-docker-local"}[lane]
+    profiles = [json.loads(path.read_text(encoding="utf-8"))
+                for path in (directory / "profiles").glob("*.json")]
+    selected = [profile for profile in profiles if profile.get("installation_mode") == mode]
+    if len(selected) != 1:
+        raise ValueError("container acceptance requires one release-bound route profile")
+    profile = selected[0]
+    if (profile.get("release") != release
+            or configuration_identity(profile) != manifest["runtime_identity"]["configuration_sha256"]):
+        raise ValueError("container acceptance profile must match its manifest configuration identity")
+    args = profile["server"]["arguments"]
+    result = {"max_context": int(argument_value(args, "--max-context")),
+              "concurrency": int(argument_value(args, "--max-concurrency")),
+              "public_model_id": argument_value(args, "--model-id")}
+    if (profile["omp_provider"]["context_window"] != result["max_context"]
+            or profile["omp_provider"]["request_model_id"] != result["public_model_id"]
+            or profile["model"]["public_id"] != result["public_model_id"]):
+        raise ValueError("container provider must advertise its server's context and model")
+    return result
+
+
 def command_json(value):
     parsed = json.loads(value)
     if not isinstance(parsed, list) or not parsed or not all(isinstance(s, str) and s for s in parsed):
@@ -273,10 +300,10 @@ def main(argv=None):
     parser.add_argument("--omp-sha256", required=True)
     parser.add_argument("--omp-version", required=True, help="exact stock version, e.g. omp/18.14.0")
     parser.add_argument("--lane", choices=[v for v in LANES if v != "rtx5090-container-host"], default="rtx5090-macos-client")
-    parser.add_argument("--release", help="native candidate release; defaults to the checkout's compatibility authority")
+    parser.add_argument("--release", help="candidate release; defaults to the checkout's compatibility authority")
     parser.add_argument("--local-rehearsal", action="store_true")
     parser.add_argument("--endpoint")
-    parser.add_argument("--model-id", help="served model ID; defaults to the model the selected lane's documented provider step configures")
+    parser.add_argument("--model-id", help="served model ID; defaults to the selected release's bound server in live mode, or the documented provider in rehearsal")
     parser.add_argument("--key-file", type=Path)
     for action in ("restart", "stop", "start"):
         parser.add_argument("--" + action + "-cmd", type=command_json)
@@ -295,9 +322,18 @@ def main(argv=None):
                 or endpoint.path.rstrip("/") != "/v1"):
             parser.error("use the documented http://loopback:port/v1 route, not a remote or credential-bearing URL")
     args.omp = args.omp.resolve()
-    model_id = args.model_id or documented_model_id(args.lane)
+    model_id = args.model_id
     context_window, concurrency = 131072, 1  # Serial synthetic rehearsal, not a shipping-policy claim.
-    native_configuration = None
+    runtime_configuration = None
+    if args.lane.startswith("rtx5090-") and not args.local_rehearsal:
+        release = args.release or json.loads((ROOT / "compatibility.json").read_text(encoding="utf-8"))["product_release"]
+        try:
+            runtime_configuration = container_configuration(ROOT, release, args.lane)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(str(error))
+        context_window, concurrency = runtime_configuration["max_context"], runtime_configuration["concurrency"]
+        if model_id is not None and model_id != runtime_configuration["public_model_id"]:
+            parser.error("--model-id must match the selected RTX 5090 release profile")
     if args.lane in ("rtx3090-native", "rtx4090-native") and not args.local_rehearsal:
         from verify_release import native_profile, product_version
         release = args.release or json.loads((ROOT / "compatibility.json").read_text(encoding="utf-8"))["product_release"]
@@ -306,19 +342,22 @@ def main(argv=None):
                        if row["id"] == args.lane.removesuffix("-native") + "-windows-native")
         errors = []
         if (product_version(release) or (0, 0, 0)) >= (0, 16, 0):
-            native_configuration = native_profile(ROOT, release, variant, errors)
+            runtime_configuration = native_profile(ROOT, release, variant, errors)
         else:
             # Published predecessors bind these original config bytes, without P16's spec reference.
             path = ROOT / "releases" / release / "profiles" / args.lane.removesuffix("-native") / "server-config.json"
             if not path.is_file() or sha256(path) != variant["configuration_sha256"]:
                 parser.error("historical native config must match its manifest hash")
             config = json.loads(path.read_text(encoding="utf-8"))
-            native_configuration = {"max_context": config["engine"]["max_context"],
+            runtime_configuration = {"max_context": config["engine"]["max_context"],
                                     "concurrency": config["engine"]["max_concurrency"],
                                     "public_model_id": config["model_id"]}
-        if errors or native_configuration is None:
+        if errors or runtime_configuration is None:
             parser.error("native acceptance requires the exact bound candidate profile: " + "; ".join(errors))
-        context_window, concurrency = native_configuration["max_context"], native_configuration["concurrency"]
+        context_window, concurrency = runtime_configuration["max_context"], runtime_configuration["concurrency"]
+    if model_id is None:
+        model_id = (runtime_configuration["public_model_id"] if runtime_configuration is not None
+                    else documented_model_id(args.lane))
     args.model = "ninfer-acceptance/" + model_id
     receipt = {"artifact_type": "omp_ninfer_client_acceptance", "schema_version": 1,
                "receipt_class": receipt_class(args.local_rehearsal), "qualification_claimed": False,
@@ -327,8 +366,8 @@ def main(argv=None):
                "block_addresses": block_addresses(args.lane),
                "execution": "semantic client checks; not verbatim install-route execution",
                "checks": {}, "error": None, "started_utc": datetime.datetime.now(datetime.UTC).isoformat()}
-    if native_configuration is not None:
-        receipt["runtime_configuration"] = native_configuration
+    if runtime_configuration is not None:
+        receipt["runtime_configuration"] = runtime_configuration
     try:
         actual = sha256(args.omp)
         if actual != args.omp_sha256.lower():

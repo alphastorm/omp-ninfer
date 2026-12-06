@@ -35,7 +35,9 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
-from release_profiles import FAMILY_ARTIFACTS, LANE_TEMPLATE, lane_runtime, stamp_profile
+from release_profiles import (FAMILY_ARTIFACTS, LANE_TEMPLATE, QWEN4_BASE_CONTEXT,
+                              QWEN4_LONG_CONTEXT_LOG_SCHEMA, QWEN4_MAX_CONTEXT, context_budget,
+                              lane_runtime, stamp_profile, uses_qwen4_long_context)
 from compose_native_qualification import (
     bidirectional_rollback,
     first_release_rollback,
@@ -626,6 +628,49 @@ def validate_pinned_evidence(
                     f"{label} pins commit {commit[:12]} which is not an ancestor of HEAD", errors)
 
 
+def validate_rtx5090_receipt_identity(manifest: dict[str, Any], receipt: dict[str, Any],
+                                      errors: list[str]) -> None:
+    components, runtime = manifest["components"], manifest["runtime_identity"]
+    ninfer, model = components["ninfer"], components["model"]
+    identity = receipt.get("identity")
+    long_context = uses_qwen4_long_context(runtime)
+    if long_context:
+        from qualify_rtx5090_profile import near_ceiling_prompt_band
+
+        require(receipt.get("status") == "passed" and isinstance(identity, dict)
+                and "config_sha256" in identity,
+                "long-context RTX 5090 requires a passing configuration-bound qualification receipt", errors)
+        schema = receipt.get("request_log_schema_version")
+        require(type(schema) is int and schema == QWEN4_LONG_CONTEXT_LOG_SCHEMA,
+                f"long-context RTX 5090 qualification must observe request log schema {QWEN4_LONG_CONTEXT_LOG_SCHEMA}",
+                errors)
+        lower, upper = near_ceiling_prompt_band(runtime["maximum_context_tokens"])
+        gates = receipt.get("gates")
+        prefill = gates.get("prefill_curve") if isinstance(gates, dict) else None
+        prompt = prefill.get("prompt_tokens") if isinstance(prefill, dict) and prefill.get("status") == "passed" else None
+        require(type(prompt) is int and lower <= prompt <= upper,
+                f"long-context RTX 5090 qualification requires {lower}..{upper} measured prompt tokens "
+                "in a passing prefill_curve gate", errors)
+    # Receipts before v0.7.2 predate the recorded configuration identity.
+    if not isinstance(identity, dict) or "config_sha256" not in identity:
+        return
+    fields = (
+        ("deployment_profile", runtime.get("deployment_profile"), "runtime_identity.deployment_profile"),
+        ("config_sha256", runtime.get("configuration_sha256"), "runtime_identity.configuration_sha256"),
+        ("binary_sha256", ninfer.get("server_binary_sha256"), "components.ninfer.server_binary_sha256"),
+        ("model_artifact_sha256", model.get("artifact_sha256"), "components.model.artifact_sha256"),
+    )
+    if long_context:
+        fields += (
+            ("patch_stack_sha", ninfer.get("source_commit"), "components.ninfer.source_commit"),
+            ("upstream_base_sha", ninfer.get("upstream_commit"), "components.ninfer.upstream_commit"),
+            ("model_id", runtime.get("public_model_id"), "runtime_identity.public_model_id"),
+        )
+    for key, expected, source in fields:
+        require(identity.get(key) == expected,
+                f"primary RTX 5090 qualification receipt identity.{key} must equal {source}", errors)
+
+
 def validate_launch_identity(
     manifest: dict[str, Any],
     profiles: list[tuple[str, dict[str, Any]]],
@@ -667,22 +712,7 @@ def validate_launch_identity(
                 f"{label}: runtime_identity.configuration_sha256 must equal the identity of the "
                 "configuration this profile launches", errors)
 
-    identity = load_json(receipt_path).get("identity") if receipt_path.is_file() else None
-    # Receipts before v0.7.2 predate the recorded configuration identity.
-    if isinstance(identity, dict) and "config_sha256" in identity:
-        for key, expected, source in (
-            ("deployment_profile", runtime.get("deployment_profile"),
-             "runtime_identity.deployment_profile"),
-            ("config_sha256", runtime.get("configuration_sha256"),
-             "runtime_identity.configuration_sha256"),
-            ("binary_sha256", ninfer.get("server_binary_sha256"),
-             "components.ninfer.server_binary_sha256"),
-            ("model_artifact_sha256", model.get("artifact_sha256"),
-             "components.model.artifact_sha256"),
-        ):
-            require(identity.get(key) == expected,
-                    f"primary RTX 5090 qualification receipt identity.{key} must equal {source}",
-                    errors)
+    validate_rtx5090_receipt_identity(manifest, load_json(receipt_path) if receipt_path.is_file() else {}, errors)
 
 
 def validate_native_receipt_bindings(
@@ -2180,6 +2210,7 @@ def lane_template_errors(lane: dict) -> list[str]:
     unknown = lane.keys() - (floors.keys() | {
         "arguments", "family", "model", "public_model_id", "display_name", "thinking_efforts",
         "effort_map", "maximum_output_tokens", "status_schema_version", "request_log_schema_version",
+        "context_policy",
     })
     require(not unknown, f"RTX 5090 template has unsupported fields (swap is not permitted): "
             f"{', '.join(sorted(unknown))}", errors)
@@ -2222,8 +2253,20 @@ def lane_template_errors(lane: dict) -> list[str]:
                 "template.model must bind the Qwen4-35B-A3B repository", errors)
     else:
         errors.append("template.model must be a component")
-    require(lane.get("status_schema_version") == 2 and lane.get("request_log_schema_version") == 34,
-            "Qwen4 requires status schema 2 and request log schema 34", errors)
+    window = argument_value(args, "--max-context") or ""
+    context_tokens = int(window) if len(window) <= 7 and window.isdecimal() else 0
+    long_context = context_tokens > QWEN4_BASE_CONTEXT
+    require(0 < context_tokens <= QWEN4_MAX_CONTEXT,
+            "Qwen4 context must be in the pinned artifact's 1,048,576-token domain", errors)
+    request_log_schema = QWEN4_LONG_CONTEXT_LOG_SCHEMA if long_context else 34
+    require(type(lane.get("status_schema_version")) is int and lane["status_schema_version"] == 2
+            and type(lane.get("request_log_schema_version")) is int
+            and lane["request_log_schema_version"] == request_log_schema,
+            f"Qwen4 requires status schema 2 and request log schema {request_log_schema} for this context", errors)
+    if long_context:
+        shape = (context_tokens, argument_value(args, "--kv-dtype"), argument_value(args, "--max-concurrency"))
+        require(shape in {(262144, "fp8", "2"), (524288, "fp8", "1"), (1048576, "nvfp4", "1")},
+                "Qwen4 request log schema 35 is classified only for the three RTX 5090 long-context shapes", errors)
     for key, minimum in {"maximum_output_tokens": 1, **floors}.items():
         require(type(lane.get(key)) is int and lane[key] >= minimum,
                 f"RTX 5090 template requires {key} >= {minimum}", errors)
@@ -2235,6 +2278,11 @@ def lane_template_errors(lane: dict) -> list[str]:
             "Qwen4 template must expose off, low, high and xhigh", errors)
     require(isinstance(lane.get("display_name"), str) and bool(lane["display_name"]),
             "RTX 5090 template requires a model display name", errors)
+    if long_context or "context_policy" in lane:
+        try:
+            context_budget(lane)
+        except (ValueError, KeyError, TypeError) as error:
+            errors.append(str(error))
     return errors
 
 
@@ -2904,12 +2952,18 @@ MODEL_CHANGE_FILES = {role: f"rtx5090-model-change-{role}.json" for role in ("pl
 
 
 def requires_model_change(manifest: dict, previous: dict | None) -> bool:
+    """Use the frozen comparison gate for a Qwen4 model or long-context configuration change."""
     def model_identity(subject: dict) -> tuple:
         return (subject.get("runtime_identity", {}).get("public_model_id"),
                 subject["components"]["model"]["artifact_sha256"])
 
-    return ("-qwen4-5090-" in str(manifest["components"]["ninfer"].get("release_tag"))
-            and (previous is None or model_identity(manifest) != model_identity(previous)))
+    if "-qwen4-5090-" not in str(manifest["components"]["ninfer"].get("release_tag")):
+        return False
+    if previous is None or model_identity(manifest) != model_identity(previous):
+        return True
+    current, old = manifest["runtime_identity"], previous["runtime_identity"]
+    return ((uses_qwen4_long_context(current) or uses_qwen4_long_context(old))
+            and current.get("configuration_sha256") != old.get("configuration_sha256"))
 
 
 def bound_model_change(root: Path, release: str, qualification: dict,
@@ -2934,7 +2988,8 @@ def bound_model_change(root: Path, release: str, qualification: dict,
 def check_model_change(root: Path, manifest: dict, previous: dict, product_plan: dict,
                        proof: dict[str, bytes], read: Callable[[Path], bytes] = Path.read_bytes) -> None:
     """Match the producer's public card and seal to independent release authorities."""
-    from model_change_qualification import EXECUTOR, IDS, JOBS, ROLES, RULE, SCORERS, SUBSET, check, quality
+    from model_change_qualification import (EXECUTOR, IDS, JOBS, ROLES, RULE, SCORERS, SUBSET, check,
+                                             comparison_subjects_differ, quality)
 
     def sha(role: str) -> str:
         return hashlib.sha256(proof[role]).hexdigest()
@@ -2977,8 +3032,7 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
           "RTX 5090 model-change comparison plan differs from the release or ready predecessor")
     subjects = {"incumbent": subject(previous), "candidate": subject(manifest)}
     check(plan["subjects"] == card["subjects"] == subjects
-          and all(subjects["incumbent"][field] != subjects["candidate"][field]
-                  for field in ("model_id", "model_artifact_sha256")),
+          and comparison_subjects_differ(subjects["incumbent"], subjects["candidate"]),
           "RTX 5090 model-change model, image, binary or deployment profile differs from the release")
     check(all(is_sha(plan[key]) for key in ("founder_decision_sha256", "hardware_id_sha256", "screen_inputs_sha256"))
           and hashes(plan["prompts_sha256"], IDS.keys()) and hashes(plan["scorers_sha256"], SCORERS)
@@ -4893,12 +4947,12 @@ def validate(
         require(status in {"candidate", "ready"},
                 "release manifest is not installable", errors)
 
+    if uses_qwen4_long_context(runtime) or (ga_release(release) and
+            (status in {"candidate", "ready"} or require_installable or require_ready)):
+        validate_launch_identity(manifest, profiles, manifest_path.parent / "qualification" / "rtx5090.json", errors)
     if status in {"candidate", "ready"} or require_installable or require_ready:
         if ga_release(release):
             validate_client_profile_predicates(compatibility, errors)
-            validate_launch_identity(
-                manifest, profiles, manifest_path.parent / "qualification" / "rtx5090.json", errors
-            )
         installable_values = {
             "components.omp.distribution_version": omp.get("distribution_version"),
             "components.omp.platform": omp.get("platform"),

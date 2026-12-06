@@ -1,0 +1,11 @@
+retry:
+  enabled: false
+  modelFallback: false
+update:
+  auto: false
+startup:
+  checkUpdate: false
+  setupWizard: false
+providers:
+  maxInFlightRequests:
+    ninfer-qwen4-pro6000-experiment: 4

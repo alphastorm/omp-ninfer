@@ -23,7 +23,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from verify_release import checkpoint_host_directory, configuration_identity, product_version
 from render_compatibility import render
 from release_io import atomic_write, atomic_write_json
-from release_profiles import LANE_TEMPLATE, apply_lane_template
+from release_profiles import LANE_TEMPLATE, apply_lane_template, lane_runtime
+
+LONG_CONTEXT_TEMPLATES = (
+    ("qwen4-256k-fp8-c2.json", 262144, "fp8", 2),
+    ("qwen4-512k-fp8-c1.json", 524288, "fp8", 1),
+    ("qwen4-1m-nvfp4-c1.json", 1048576, "nvfp4", 1),
+)
 
 HISTORY_SPEC = importlib.util.spec_from_file_location("staging_history", ROOT / "tests/history.py")
 assert HISTORY_SPEC is not None and HISTORY_SPEC.loader is not None
@@ -56,48 +62,65 @@ class StageReleaseTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertTrue(any(message in error for error in lane_template_errors({**lane, field: value})))
 
-    def stage_qwen4(self):
-        source, release = "v0.20.0", "v0.21.0"
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name) / "product"
-        HISTORY.resolve_commits(source)
-        subprocess.run(["git", "clone", "--quiet", "--config", "core.autocrlf=false",
-                        "--shared", "--branch", source, str(ROOT), str(root)],
-                       check=True, capture_output=True)
-        shutil.copytree(ROOT / "scripts", root / "scripts", dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copytree(ROOT / "profiles/rtx5090", root / "profiles/rtx5090", dirs_exist_ok=True)
-        src = root / "releases" / source
-        lane_file = root / "profiles/rtx5090/qwen4.json"
+    def stage_qwen4(self, template="qwen4.json", *, predecessor=None, rejected_receipts=()):
+        if predecessor is None:
+            source, release = "v0.20.0", "v0.21.0"
+            temporary = tempfile.TemporaryDirectory()
+            self.addCleanup(temporary.cleanup)
+            root = Path(temporary.name) / "product"
+            HISTORY.resolve_commits(source)
+            subprocess.run(["git", "clone", "--quiet", "--config", "core.autocrlf=false",
+                            "--shared", "--branch", source, str(ROOT), str(root)],
+                           check=True, capture_output=True)
+            shutil.copytree(ROOT / "scripts", root / "scripts", dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(ROOT / "profiles/rtx5090", root / "profiles/rtx5090", dirs_exist_ok=True)
+            src = root / "releases" / source
+        else:
+            src = predecessor
+            root, source, release = src.parents[1], src.name, "v0.21.1"
+        lane_file = root / "profiles/rtx5090" / template
         lane = self.load(lane_file)
         profile_path = next((src / "profiles").glob("*.json"))
         profile = self.load(profile_path)
         apply_lane_template(profile, lane, f"qwen4-5090-{release}")
         config = configuration_identity(profile)
-        tag = "v1.0.0-qwen4-5090-beta.1"
+        tag = f"v1.0.0-qwen4-5090-beta.{1 if predecessor is None else 2}"
         stem = "ninfer-qwen4-rtx5090-v1.0.0-linux-x86_64-cuda13.1"
         archive = root / "runtime-source.tar.gz"
-        archive.write_bytes(b"new engine source\n")
+        archive.write_bytes(b"new engine source\n" if predecessor is None else b"updated engine source\n")
+        source_archive_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
         checksums = root / "SHA256SUMS"
-        checksums.write_text(f"{'4'*64}  {stem}.tar.gz\n{'5'*64}  {stem}.spdx.json\n")
+        checksums.write_text(f"{'4'*64}  {stem}.tar.gz\n{'5'*64}  {stem}.spdx.json\n"
+                             f"{source_archive_sha}  runtime-source-ffffffff.tar.gz\n")
         lifecycle = "e" * 64
         receipt = self.load(src / "qualification/rtx5090.json")
         receipt["identity"].update(patch_stack_sha="f"*40, upstream_base_sha="9"*40, binary_sha256="7"*64,
                                    config_sha256=config, deployment_profile=f"qwen4-5090-{release}",
                                    model_id=lane["public_model_id"], model_artifact_sha256=lane["model"]["artifact_sha256"])
+        if lane["request_log_schema_version"] == 35:
+            receipt["request_log_schema_version"] = 35
+            receipt["gates"]["prefill_curve"]["prompt_tokens"] = lane_runtime(lane)["maximum_context_tokens"] - 4096 - 256
         receipt_path = root / "rtx5090.json"
-        self.save(receipt_path, receipt)
-        result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=[
+        target = root / "releases" / release
+        driver_arguments = [
             "--release", release, "--release-tag", tag, "--source-tag", tag.replace("beta", "source"),
             "--archive-name", stem + ".tar.gz", "--archive-sha", "4"*64, "--sbom-sha", "5"*64,
             "--source-commit", "f"*40, "--upstream-commit", "9"*40, "--source-archive", str(archive),
             "--runtime-receipt-release", tag, "--image-digest", "sha256:"+"6"*64, "--binary-sha", "7"*64,
-            "--source-archive-sha", hashlib.sha256(archive.read_bytes()).hexdigest(),
+            "--source-archive-sha", source_archive_sha,
             "--checksums", str(checksums), "--lane-template", str(lane_file),
-            "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)])
+            "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)]
+        for changes, error in rejected_receipts:
+            self.save(receipt_path, {**receipt, **changes})
+            result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(error, result.stderr)
+            self.assertFalse(target.exists(), "an inadmissible receipt must not stage a draft")
+        self.save(receipt_path, receipt)
+        result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return root, src, root / "releases" / release, lane, config, lifecycle
+        return root, src, target, lane, config, lifecycle
 
     def promote_qwen4(self, root, target):
         spec = importlib.util.spec_from_file_location("q4_rebind", root / "scripts/rebind_release.py")
@@ -110,7 +133,14 @@ class StageReleaseTests(unittest.TestCase):
                               cwd=root, capture_output=True, text=True)
 
     def test_model_family_transition_stages_both_client_routes_and_keeps_native_weights(self):
-        root, src, target, lane, config, lifecycle = self.stage_qwen4()
+        for template, window, dtype, concurrency in (("qwen4.json", 131072, "fp8", 2), *LONG_CONTEXT_TEMPLATES):
+            with self.subTest(template=template):
+                self.assert_qwen4_routes(template, window, dtype, concurrency)
+
+    def assert_qwen4_routes(self, template, window, dtype, concurrency):
+        from client_acceptance import container_configuration
+
+        root, src, target, lane, config, lifecycle = self.stage_qwen4(template)
         previous = self.load(src / "manifest.json")
         manifest = self.load(target / "manifest.json")
         self.assertEqual(manifest["components"]["native_model"], previous["components"]["model"])
@@ -120,10 +150,16 @@ class StageReleaseTests(unittest.TestCase):
                 self.assertEqual(row[key], old[key])
         self.assertEqual(manifest["runtime_identity"]["public_model_id"], "q4-ninfer")
         self.assertEqual(self.load(target / LANE_TEMPLATE), lane)
+        schema = 34 if template == "qwen4.json" else 35
         for row in self.load(target / "compatibility.json")["profiles"]:
-            self.assertEqual(row["runtime"]["kv_dtype"], "fp8")
-            self.assertEqual(row["runtime"]["request_log_schema_version"], 34)
+            self.assertEqual(row["runtime"]["kv_dtype"], dtype)
+            self.assertEqual(row["runtime"]["request_log_schema_version"], schema)
+            self.assertEqual(row["runtime"]["maximum_context_tokens"], window)
+            self.assertEqual(row["runtime"]["maximum_concurrency"], concurrency)
             self.assertEqual(row["lifecycle"]["script_sha256"], lifecycle)
+        for route in ("rtx5090-macos-client", "rtx5090-windows-client"):
+            self.assertEqual(container_configuration(root, target.name, route),
+                             {"public_model_id": "q4-ninfer", "max_context": window, "concurrency": concurrency})
         for snapshot in (target / "profiles").glob("*.json"):
             self.assertEqual(configuration_identity(self.load(snapshot)), config)
             self.assertEqual(self.load(root / "profiles" / snapshot.name)["model"]["public_id"], "q38-ninfer")
@@ -133,6 +169,10 @@ class StageReleaseTests(unittest.TestCase):
             self.assertIn("- id: q4-ninfer\n", fragment)
             self.assertIn('effortMap: {"minimal": "none"}', fragment)
             self.assertNotIn("qwen3", fragment)
+            self.assertIn(f"contextWindow: {window}\n", fragment)
+        admission = (root / "examples/manual-tunnel/fail-closed.yml").read_text()
+        self.assertIn(f"    ninfer-beta: {concurrency}\n", admission)
+        self.assertIn(f"    ninfer-main: {concurrency}\n", admission)
 
     def test_carried_qwen4_template_survives_successor_candidate_audit(self):
         root, _, source, _, _, _ = self.stage_qwen4()
@@ -180,9 +220,78 @@ class StageReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "model-change.*requires"):
             aggregate(root, target.name, plan_path, {}, None)
 
+    def test_same_model_long_context_requires_a_new_comparison_and_lane_receipt(self):
+        from aggregate_qualification import admit, aggregate
+        from release_plan import initial_plan
+
+        root, _, original, _, original_config, _ = self.stage_qwen4()
+        self.promote_qwen4(root, original)
+        self.mirror_predecessor(root, original)
+        atomic_write(original / "NINFER_RELEASE_NOTES.md", "# Qualified predecessor fixture\n")
+        previous = self.load(original / "manifest.json")
+        previous["qualification"]["runtime_release_eligible"] = True
+        self.save(original / "manifest.json", {**previous, "status": "ready"})
+        qualification = original / "qualification.json"
+        self.save(qualification, {**self.load(qualification), "status": "runtime-release-eligible"})
+        _, _, target, _, config, _ = self.stage_qwen4("qwen4-512k-fp8-c1.json", predecessor=original)
+        manifest = self.load(target / "manifest.json")
+        self.assertEqual(manifest["components"]["model"], previous["components"]["model"])
+        self.assertNotEqual(original_config, config)
+        self.assertIs(manifest["qualification"]["runtime_release_eligible"], False)
+        engine = manifest["components"]["ninfer"]
+        plan_path = target / "plan.json"
+        self.save(plan_path, initial_plan(root, target.name, recut=[
+            f"rtx5090-container={engine['release_tag']}@{engine['source_commit']}"]))
+        with self.assertRaisesRegex(ValueError, "requires a bound comparison plan, custody and card"):
+            admit(root, target.name, plan_path, {})
+        with self.assertRaisesRegex(ValueError, "requires a bound comparison plan, custody and card"):
+            aggregate(root, target.name, plan_path, {}, None)
+
+        # Re-hashing the receipt into compatibility is not proof of another launch identity.
+        shutil.copyfile(original / "qualification/rtx5090.json", target / "qualification/rtx5090.json")
+        rebound = self.release_tool(root, target.name, "rebind_release", "--draft")
+        self.assertEqual(rebound.returncode, 0, rebound.stdout + rebound.stderr)
+        result = self.release_tool(root, target.name, "verify_release", "--json")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(any("qualification receipt identity.config_sha256" in error
+                            for error in json.loads(result.stdout)["errors"]), result.stdout)
+
+    def test_long_context_admission_refuses_legacy_measurements_and_unobserved_schema(self):
+        from aggregate_qualification import verify_runtime
+        from qualification_bundle import Inputs
+
+        for template, window, _, _ in LONG_CONTEXT_TEMPLATES:
+            with self.subTest(template=template):
+                def measured(prompt):
+                    return {"gates": {"prefill_curve": {"status": "passed", "prompt_tokens": prompt}}}
+
+                rejections = (
+                    (measured(130048), "measured prompt tokens"),
+                    (measured(window - 4096 + 1), "measured prompt tokens"),
+                    ({"request_log_schema_version": 34}, "observe request log schema 35"),
+                    ({"request_log_schema_version": None}, "observe request log schema 35"),
+                )
+                root, source, target, _, _, _ = self.stage_qwen4(template, rejected_receipts=rejections)
+                receipt_path = target / "qualification/rtx5090.json"
+                receipt = self.load(receipt_path)
+                manifest = self.load(target / "manifest.json")
+                previous = self.load(source / "manifest.json")
+                for changes, error in (rejections[0], rejections[2]):
+                    self.save(receipt_path, {**receipt, **changes})
+                    rebound = self.release_tool(root, target.name, "rebind_release", "--draft")
+                    self.assertEqual(rebound.returncode, 0, rebound.stdout + rebound.stderr)
+                    result = self.release_tool(root, target.name, "verify_release", "--json")
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertTrue(any(error in message for message in json.loads(result.stdout)["errors"]),
+                                    result.stdout)
+                    with self.assertRaisesRegex(ValueError, error):
+                        verify_runtime(Inputs(), root, target.name, manifest,
+                                       self.load(target / "qualification.json"), previous)
+
     def test_model_change_admits_only_a_passing_frozen_card_and_seal(self):
         from aggregate_qualification import admit, aggregate
         from release_plan import initial_plan
+        from verify_release import MODEL_CHANGE_FILES, check_model_change
         import test_quality_screen_model_change as fixture
 
         root, source, target, _, _, _ = self.stage_qwen4()
@@ -284,9 +393,47 @@ class StageReleaseTests(unittest.TestCase):
         for path, data in original.items():
             self.assertEqual((target / "qualification" / path.name).read_bytes(), data)
 
+        original_profile = profile.read_bytes()
+        old_proof = {key: original[evidence / name] for key, name in MODEL_CHANGE_FILES.items()}
+        product_plan = self.load(plan_path)
+        for template, _, _, _ in LONG_CONTEXT_TEMPLATES:
+            with self.subTest(template=template):
+                lane = self.load(ROOT / "profiles/rtx5090" / template)
+                updated = json.loads(original_profile)
+                runtime = manifest["runtime_identity"]
+                apply_lane_template(updated, lane, runtime["deployment_profile"])
+                self.save(profile, updated)
+                new_config = configuration_identity(updated)
+                self.assertNotEqual(runtime["configuration_sha256"], new_config)
+                candidate = {**manifest, "runtime_identity": {
+                    **runtime, **lane_runtime(lane), "configuration_sha256": new_config}}
+                with self.assertRaisesRegex(ValueError, "deployment profile differs from the release"):
+                    check_model_change(root, candidate, old_manifest, product_plan, old_proof)
+
+                # A rewritten plan cannot reuse the 131K captures or the seal from their old card.
+                subjects = {**plan["subjects"], "candidate": {**plan["subjects"]["candidate"],
+                            "config_sha256": new_config, "profile_sha256": gate.file_sha(profile)}}
+                new_plan = {**plan, "subjects": subjects}
+                plan_bytes = json.dumps(new_plan).encode()
+                plan_sha = hashlib.sha256(plan_bytes).hexdigest()
+                with self.assertRaisesRegex(ValueError, "capture differs from candidate config_sha256"):
+                    gate.compare(new_plan, plan_sha, locations, custody_path)
+
+                custody = json.loads(old_proof["custody"])
+                custody_bytes = json.dumps({**custody, "plan_sha256": plan_sha}).encode()
+                card = json.loads(old_proof["card"])
+                card.update(subjects=subjects, plan_sha256=plan_sha,
+                            custody_sha256=hashlib.sha256(custody_bytes).hexdigest())
+                card["candidate_seal"]["plan_sha256"] = plan_sha
+                decision, = product_plan["decisions"]
+                frozen = {**product_plan, "decisions": [{**decision, "sha256": plan_sha}]}
+                with self.assertRaisesRegex(ValueError, "requires a candidate seal matching the measured release"):
+                    check_model_change(root, candidate, old_manifest, frozen,
+                                       {"plan": plan_bytes, "custody": custody_bytes, "card": json.dumps(card).encode()})
+
         # The independent profile bytes can change without changing any launch argument or
         # configuration identity. Neither composition nor verification may accept that drift.
-        atomic_write(profile, profile.read_bytes() + b"\n")
+        atomic_write(profile, original_profile + b"\n")
         with self.assertRaisesRegex(ValueError, "deployment profile differs from the release"):
             aggregate(*admission, publication, runtime_inputs=runtime_inputs)
         result = self.release_tool(root, target.name, "verify_release", "--json")

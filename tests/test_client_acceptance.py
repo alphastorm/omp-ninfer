@@ -146,7 +146,11 @@ class DocumentedModelTests(unittest.TestCase):
         seen = {}
         def first_turn(args, home, lifecycle, receipt):
             models = json.loads((home / ".omp/agent/models.yml").read_text(encoding="utf-8"))
-            seen["models"] = [model["id"] for model in models["providers"]["ninfer-acceptance"]["models"]]
+            config = json.loads((home / ".omp/agent/config.yml").read_text(encoding="utf-8"))
+            (model,) = models["providers"]["ninfer-acceptance"]["models"]
+            seen["model"] = model["id"]
+            seen["context_window"] = model["contextWindow"]
+            seen["concurrency"] = config["providers"]["maxInFlightRequests"]["ninfer-acceptance"]
             seen["selector"] = args.model
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -170,12 +174,47 @@ class DocumentedModelTests(unittest.TestCase):
         for lane in lanes:
             with self.subTest(lane=lane):
                 seen = self.configured("--lane", lane)
-                self.assertEqual(seen["models"], [served[lane]])
+                self.assertEqual(seen["model"], served[lane])
                 self.assertEqual(seen["selector"], "ninfer-acceptance/" + served[lane])
 
-    def test_an_explicit_model_id_replaces_the_lane_default(self):
+    def test_an_explicit_model_id_replaces_the_native_lane_default(self):
         seen = self.configured("--lane", "rtx3090-native", "--model-id", "owner-model")
-        self.assertEqual(seen, {"models": ["owner-model"], "selector": "ninfer-acceptance/owner-model"})
+        self.assertEqual(seen["model"], "owner-model")
+        self.assertEqual(seen["selector"], "ninfer-acceptance/owner-model")
+
+    def test_staged_release_configures_both_routes_before_guide_promotion(self):
+        from release_profiles import apply_lane_template
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            guide = root / "docs/QUICKSTART.md"
+            guide.parent.mkdir(parents=True)
+            guide.write_bytes(runner.DEFAULT_DOC.read_bytes())
+            release = "v1.0.0"
+            directory = root / "releases" / release / "profiles"
+            directory.mkdir(parents=True)
+            with patch.object(runner, "ROOT", root), patch.object(runner, "DEFAULT_DOC", guide):
+                for template, window, concurrency in (
+                    ("qwen4-256k-fp8-c2.json", 262144, 2),
+                    ("qwen4-512k-fp8-c1.json", 524288, 1),
+                    ("qwen4-1m-nvfp4-c1.json", 1048576, 1),
+                ):
+                    lane = json.loads((ROOT / "profiles/rtx5090" / template).read_text())
+                    for path in ROOT.glob("profiles/qwen38-rtx5090-*.json"):
+                        profile = json.loads(path.read_text())
+                        apply_lane_template(profile, lane, "qwen4-staged-test")
+                        profile["release"] = release
+                        (directory / path.name).write_text(json.dumps(profile))
+                    (directory.parent / "manifest.json").write_text(json.dumps({"runtime_identity": {
+                        "configuration_sha256": verify.configuration_identity(profile)}}))
+                    for route in ("rtx5090-macos-client", "rtx5090-windows-client"):
+                        with self.subTest(template=template, route=route):
+                            seen = self.configured("--lane", route, "--release", release)
+                            self.assertEqual(seen, {"model": "q4-ninfer", "selector": "ninfer-acceptance/q4-ninfer",
+                                                    "context_window": window, "concurrency": concurrency})
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as stderr:
+                    self.configured("--lane", "rtx5090-windows-client", "--release", release,
+                                    "--model-id", "q38-ninfer")
+                self.assertIn("--model-id must match the selected RTX 5090 release profile", stderr.getvalue())
 
     def test_native_defaults_follow_a_candidates_renamed_provider_fragments(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -184,7 +223,8 @@ class DocumentedModelTests(unittest.TestCase):
                 for lane, model in (("rtx3090-native", "candidate-3090"), ("rtx4090-native", "candidate-4090")):
                     with self.subTest(lane=lane):
                         seen = self.configured("--lane", lane)
-                        self.assertEqual(seen, {"models": [model], "selector": "ninfer-acceptance/" + model})
+                        self.assertEqual(seen["model"], model)
+                        self.assertEqual(seen["selector"], "ninfer-acceptance/" + model)
 
 
 def candidate_checkout(root):

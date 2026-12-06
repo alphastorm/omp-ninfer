@@ -1,0 +1,70 @@
+{
+  "family": "qwen4",
+  "model": {
+    "repository": "https://huggingface.co/neroued/Qwen4-35B-A3B-NInfer",
+    "revision": "9d2d7d030a6266a15daec5eb447374420c244a95",
+    "artifact_name": "qwen4_35b_a3b.ninfer",
+    "artifact_bytes": 34205682944,
+    "artifact_sha256": "e9a56be3a40a0976a3cb1a6fe9d9bffcd8da44afcf72d96daeed51f5e1854d85"
+  },
+  "public_model_id": "q4-ninfer",
+  "display_name": "Qwen4 35B A3B NInfer RTX 5090 1024K NVFP4 C1 candidate",
+  "thinking_efforts": [
+    "minimal",
+    "low",
+    "high",
+    "xhigh"
+  ],
+  "effort_map": {
+    "minimal": "none"
+  },
+  "maximum_output_tokens": 32768,
+  "minimum_runtime_memory_mib": 34816,
+  "container_memory_mib": 32768,
+  "minimum_disk_gib": 80,
+  "status_schema_version": 2,
+  "request_log_schema_version": 35,
+  "arguments": [
+    "--max-context",
+    "1048576",
+    "--context-capacity",
+    "7680MiB",
+    "--host-cache-capacity",
+    "8GiB",
+    "--ple-placement",
+    "host",
+    "--memory-headroom",
+    "1GiB",
+    "--prefill-chunk",
+    "4096",
+    "--kv-dtype",
+    "nvfp4",
+    "--linear-state-dtype",
+    "fp32",
+    "--max-concurrency",
+    "1",
+    "--pending-timeout",
+    "180s",
+    "--spec",
+    "dflash2",
+    "--draft-tokens",
+    "7",
+    "--proposal-head",
+    "full",
+    "--vision",
+    "--preserve-thinking",
+    "--session-checkpoint-quota-mib",
+    "24576",
+    "--session-checkpoint-staging-mib",
+    "256",
+    "--session-checkpoint-autosave",
+    "--session-checkpoint-pressure-save",
+    "--session-checkpoint-require-origin-auth",
+    "--gpu-keep-warm-ms",
+    "60000"
+  ],
+  "context_policy": {
+    "full_context_requests": 1,
+    "retained_full_contexts": 1
+  }
+}

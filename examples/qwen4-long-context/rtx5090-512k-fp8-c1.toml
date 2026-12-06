@@ -1,0 +1,34 @@
+# Experimental standalone runtime, not the product durability/qualification contract.
+# Use a private copy with server.api_key added; see README.md.
+[model]
+path = "/srv/models/qwen4_35b_a3b.ninfer"
+vision = true
+
+[engine]
+max_context = 524288
+max_concurrency = 1
+pending_timeout = "180s"
+kv_dtype = "fp8"
+linear_state_dtype = "fp32"
+ple_placement = "host"
+context_capacity = "7GiB"
+memory_headroom = "1GiB"
+prefill_chunk = 4096
+cuda_graph = true
+
+[context_cache]
+host_capacity = "8GiB"
+
+[speculative]
+backend = "dflash2"
+draft_tokens = 7
+proposal_head = "full"
+
+[vision]
+memory_budget = "1GiB"
+
+[server]
+host = "127.0.0.1"
+port = 19091
+model_id = "q4-ninfer"
+max_request_size = "64MiB"

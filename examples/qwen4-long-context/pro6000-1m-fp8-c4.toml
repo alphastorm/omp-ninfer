@@ -1,0 +1,36 @@
+# Experimental RTX PRO 6000 Blackwell 96 GB. No GPU qualification is claimed.
+# Source/config schema: Neroued/ninfer 8c115d92dbb1b11701acc0073e265142281f4227.
+# Use a private copy with server.api_key added; see README.md.
+[model]
+path = "/srv/models/qwen4_35b_a3b.ninfer"
+vision = true
+
+[engine]
+max_context = 1048576
+max_concurrency = 4
+pending_timeout = "180s"
+kv_dtype = "fp8"
+linear_state_dtype = "fp32"
+# auto tries Device first. Record actual placement; no explicit Device CLI mode exists.
+ple_placement = "auto"
+context_capacity = "48GiB"
+memory_headroom = "2GiB"
+prefill_chunk = 4096
+cuda_graph = true
+
+[context_cache]
+host_capacity = "48GiB"
+
+[speculative]
+backend = "dflash2"
+draft_tokens = 7
+proposal_head = "full"
+
+[vision]
+memory_budget = "1GiB"
+
+[server]
+host = "127.0.0.1"
+port = 19091
+model_id = "q4-ninfer-pro6000-experiment"
+max_request_size = "64MiB"

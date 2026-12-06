@@ -38,13 +38,15 @@ LONG_PREFILL_MIN_TOKENS = 4096
 LONG_PREFILL_STEP = "responses_long_replay"
 ROLES = ("incumbent", "candidate", "control")
 QUALITY_GATES = ("byte-equivalent", "role-corpus")
-KV_DTYPES = ("bf16", "int8", "rk2v4-e8")
 # CLI --kv-dtype value -> names the engine reports in server_start engine.kv_cache.
 ENGINE_KV_NAMES = {
     "bf16": frozenset({"bf16"}),
     "int8": frozenset({"int8", "int8-group64"}),
     "rk2v4-e8": frozenset({"rk2v4-e8"}),
+    "fp8": frozenset({"fp8"}),
+    "nvfp4": frozenset({"nvfp4"}),
 }
+KV_DTYPES = tuple(ENGINE_KV_NAMES)
 SPECULATIVE_BACKENDS = ("none", "mtp", "dflash2")
 LABEL_CHARACTERS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
 
@@ -437,11 +439,11 @@ def bind_server_start(
     engine_kv = engine.get("kv_cache")
     if engine_kv not in ENGINE_KV_NAMES[spec.kv_dtype]:
         raise CampaignError(f"server engine.kv_cache mismatch: {engine_kv!r} is not a {spec.kv_dtype!r} format")
-    capacity_key = "context_token_capacity_estimate" if schema == 34 else "kv_capacity"
+    capacity_key = "context_token_capacity_estimate" if schema in (34, 35) else "kv_capacity"
     if type(engine.get(capacity_key)) is not int or engine[capacity_key] <= 0:
         raise CampaignError(f"server_start omitted a positive engine {capacity_key}")
     capacity_fields = (("context_token_capacity_estimate", "context_capacity_mode", "context_pools")
-                       if schema == 34 else
+                       if schema in (34, 35) else
                        ("kv_capacity", "kv_capacity_mode", "kv_capacity_page_groups", "kv_capacity_max_page_groups"))
     load_seconds = artifact.get("load_seconds")
     if not isinstance(load_seconds, (int, float)) or isinstance(load_seconds, bool) or load_seconds < 0:
@@ -542,6 +544,7 @@ def summarize_arm(
                     starts[instance] = record
                 request_id = corpus.request_identity(record)
                 if request_id is not None and request_id in wanted:
+                    corpus.require_no_numerical_failure(record)
                     latest[request_id] = record
     missing = sorted(set(wanted) - set(latest))
     if missing:
@@ -595,6 +598,7 @@ def summarize_arm(
     rows: list[dict[str, Any]] = []
     for request_id, trace in sorted(wanted.items(), key=lambda item: item[1]["step_id"]):
         record = latest[request_id]
+        corpus.require_terminal_log_schema(record, starts[record["server_instance_id"]])
         request = record.get("request")
         result = record.get("result")
         timings = record.get("timings_seconds")

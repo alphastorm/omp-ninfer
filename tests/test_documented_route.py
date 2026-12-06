@@ -34,7 +34,7 @@ class ReleaseProseTests(unittest.TestCase):
     IDENTIFIER = re.compile(
         r"[0-9a-fA-F]{7,}|"  # Committed abbreviated/full hexadecimal identities.
         r"(?i:bf16|nvfp4|int8|fp(?:8|16|32|64))|"  # Recorded numeric/quantization formats.
-        r"(?i:qwen3|qwen38|dflash2|mtp(?:0|3|7))|"  # Model and speculative-backend names.
+        r"(?i:qwen3|qwen38|qwen4|dflash2|mtp(?:0|3|7))|"  # Model and speculative-backend names.
         r"Gen3|x86|arm64|sm120|"  # PCIe generation, CPU targets and CUDA architecture.
         r"(?i:sha256|sha256sums|mp4)|ext4|WSL2|"  # Digest/file formats, filesystem and OS.
         r"DS918|can1357|"  # The documented NAS model and upstream repository owner.
@@ -103,7 +103,7 @@ class ReleaseProseTests(unittest.TestCase):
 
     def test_only_complete_documented_identifiers_are_allowed(self) -> None:
         text = ("abcdef1 eaf221ac c6f41f52 v0.11.0 v18.8.7 Gen3 x86 arm64 sha256 "
-                "SHA256SUMS qwen38 Qwen3.8 DFlash2 MTP0 MTP3 MTP7 NVFP4 BF16 INT8 "
+                "SHA256SUMS qwen38 Qwen3.8 Qwen4 DFlash2 MTP0 MTP3 MTP7 NVFP4 BF16 INT8 "
                 "FP8 FP16 FP32 FP64 sm120 MP4 ext4 WSL2 DS918+ can1357 rk2v4-e8 "
                 "split2 split4 rtx3090 rtx4090 fanout43 durable4090")
         self.assertEqual(self.glued_tokens(text), [])

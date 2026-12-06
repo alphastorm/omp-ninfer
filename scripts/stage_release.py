@@ -69,7 +69,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_compatibility import OMP_PROFILE_PLATFORMS
-from release_profiles import LANE_TEMPLATE, apply_lane_template, lane_runtime, stamp_profile
+from release_profiles import (LANE_TEMPLATE, QWEN4_LONG_CONTEXT_LOG_SCHEMA, apply_lane_template,
+                              lane_runtime, stamp_profile)
 from rebind_release import save as save_profile
 from verify_release import (
     ContractError,
@@ -82,6 +83,7 @@ from verify_release import (
     requires_model_change,
     validate_dependency_sbom,
     validate_model_component,
+    validate_rtx5090_receipt_identity,
     lane_template_errors,
     validate_upstream_client_bindings,
     validate_upstream_omp_component,
@@ -353,8 +355,12 @@ def main() -> int:
             parser.error("--lane-template requires a new --config-sha")
         if args.lane_template and not re.fullmatch(r"[0-9a-f]{64}", args.lifecycle_sha256 or ""):
             parser.error("--lane-template requires --lifecycle-sha256 at the runtime source")
+        if (args.lane_template and lane["request_log_schema_version"] == QWEN4_LONG_CONTEXT_LOG_SCHEMA
+                and args.lane_receipt is None):
+            parser.error("a long-context --lane-template requires its own --lane-receipt")
     if args.lifecycle_sha256 and not args.lane_template:
         parser.error("--lifecycle-sha256 requires --lane-template")
+    request_log_schema = lane["request_log_schema_version"] if lane is not None else 30
     archive = args.archive_name or (
         f"ninfer-{family}-rtx5090-{runtime_version}-linux-x86_64-cuda13.1.tar.gz"
     )
@@ -494,11 +500,22 @@ def main() -> int:
     profile_manifest = {
         "components": {
             "model": model,
-            "ninfer": {"server_binary_sha256": args.binary_sha},
+            "ninfer": {"server_binary_sha256": args.binary_sha, "source_commit": args.source_commit,
+                       "upstream_commit": args.upstream_commit or source_runtime["upstream_commit"]},
             "omp": omp_descriptor["omp"] if omp_descriptor else source_manifest["components"]["omp"],
         },
-        "runtime_identity": {"deployment_profile": profile_to, "configuration_sha256": config_sha},
+        "runtime_identity": {"deployment_profile": profile_to, "configuration_sha256": config_sha,
+                             **(lane_runtime(lane) if lane is not None else {})},
     }
+    if request_log_schema == QWEN4_LONG_CONTEXT_LOG_SCHEMA:
+        try:
+            receipt = load_json(args.lane_receipt or src_dir / "qualification" / "rtx5090.json")
+        except ContractError as error:
+            parser.error(str(error))
+        receipt_errors: list[str] = []
+        validate_rtx5090_receipt_identity(profile_manifest, receipt, receipt_errors)
+        if receipt_errors:
+            parser.error("; ".join(receipt_errors))
     clients = {row["id"]: row["client_distribution"]
                for row in load(src_dir / "compatibility.json")["profiles"]}
     if omp_descriptor:
@@ -565,10 +582,7 @@ def main() -> int:
         "source_archive_url": source_archive_url,
         **source_metadata,
     })
-    manifest["runtime_identity"]["deployment_profile"] = profile_to
-    manifest["runtime_identity"]["configuration_sha256"] = config_sha
-    if lane is not None:
-        manifest["runtime_identity"].update(lane_runtime(lane))
+    manifest["runtime_identity"].update(profile_manifest["runtime_identity"])
     for name, template in staged_profiles.items():
         output = dst_dir / "profiles" / name
         output.parent.mkdir(exist_ok=True)
@@ -662,7 +676,7 @@ def main() -> int:
                     speculative_backend=argument_value(server["arguments"], "--spec"),
                     draft_tokens=int(argument_value(server["arguments"], "--draft-tokens")),
                     status_schema_version=server.get("status_schema_version", 1),
-                    request_log_schema_version=lane["request_log_schema_version"] if lane else 30,
+                    request_log_schema_version=request_log_schema,
                     session_checkpoints={
                         **profile["runtime"].get("session_checkpoints", {}),
                         "store_mount": server["checkpoint_mount_target"],
@@ -686,7 +700,7 @@ def main() -> int:
             if lane is not None:
                 for contract in compatibility.get("runtime_contracts", []):
                     if contract["lane"].startswith("RTX 5090 "):
-                        contract["request_log_schema_version"] = lane["request_log_schema_version"]
+                        contract["request_log_schema_version"] = request_log_schema
         dump(compat_path, compatibility)
 
     qual_path = dst_dir / "qualification.json"
