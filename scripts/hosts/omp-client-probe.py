@@ -210,25 +210,29 @@ def main():
                 "errors": result["errors"], "endpoint": a.endpoint, "method": "configured route unavailable; no provider configuration changes"}
         else:
             assert a.key_file, "live phase requires --key-file"
+            if a.expected_runtime:
+                expected = json.loads(Path(a.expected_runtime).read_text(encoding="utf-8"))
+            else:
+                authority = json.loads((clone / "compatibility.json").read_text(encoding="utf-8"))
+                expected = next(p["runtime"] for p in authority["profiles"] if p["id"] == a.profile)
             manifest_path = clone / "releases" / a.release / "manifest.json"
             manifest = json.loads(manifest_path.read_bytes()) if manifest_path.is_file() else {}
-            pinned = "spec_cost_table" in manifest
-            if pinned and not (clone / "scripts" / "spec_cost_pins.py").is_file():
-                raise ValueError("candidate release requests a spec cost table, but its checkout lacks scripts/spec_cost_pins.py")
+            pin_sha = None
+            if "spec_cost_table" in manifest:
+                if not (clone / "scripts" / "spec_cost_pins.py").is_file():
+                    raise ValueError("candidate release requests a spec cost table, but its checkout lacks scripts/spec_cost_pins.py")
+                from spec_cost_pins import observe, runtime_table_digest
+
+                pin_sha = runtime_table_digest(manifest, expected, container_only=not a.expected_runtime)
             key = Path(a.key_file).read_text(encoding="utf-8").strip()
             request = urllib.request.Request(a.endpoint.rstrip("/") + "/ninfer/status", headers={"Authorization": "Bearer " + key})
             with urllib.request.urlopen(request, timeout=15) as response:
                 status = json.load(response)
-            comp = clone / "compatibility.json"
-            authority = json.loads(comp.read_text(encoding="utf-8"))
-            expected = json.loads(Path(a.expected_runtime).read_text(encoding="utf-8")) if a.expected_runtime else next(p["runtime"] for p in authority["profiles"] if p["id"] == a.profile)
             identity = runtime_identity(status, expected)
             speculative = status.get("speculative")
             pin_outcome = None
-            if pinned:
-                from spec_cost_pins import observe
-
-                pin_outcome = observe(speculative, manifest["spec_cost_table"]["table"]["sha256"])
+            if pin_sha is not None:
+                pin_outcome = observe(speculative, pin_sha)
             elif speculative is not None and not (
                 isinstance(speculative, dict) and speculative.get("state") == "unpinned"
                 and speculative.get("on_refusal") == "error" and speculative.get("costs_pinned") is False
@@ -248,7 +252,9 @@ def main():
             live_ok(continuation)
             assert continuation["final_text"] == NONCE, "continuation did not return exact nonce"
             live = receipt["live_acceptance"]
-            if pin_outcome is not None:
+            if pin_outcome is None:
+                live.pop("spec_cost_table", None)
+            else:
                 live["spec_cost_table"] = pin_outcome
             live.update({"omp_version": receipt.get("omp_version", ""), "event_counts": tool["event_counts"],
                 "typed_read_tool_calls": tool["typed_read_tool_calls"], "linked_tool_results": tool["linked_tool_results"],

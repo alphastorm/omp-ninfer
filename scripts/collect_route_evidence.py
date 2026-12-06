@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compose_route_acceptance as composer
 from release_io import atomic_write
+import spec_cost_pins as pins
 from verify_release import native_profile, validate_native_route_waiver, validate_native_lead_recovery
 from compose_native_qualification import native_probe_acceptance_errors, native_probe_summary
 
@@ -186,9 +187,9 @@ def collect(root: Path, release: str, candidate: str, window_root: Path, plan: d
     authority = load(root / "compatibility.json")
     require(manifest.get("release") == release and authority.get("product_release") == release,
             "manifest and promoted authority must name the requested release")
+    profiles = {row["id"]: row for row in authority["profiles"]}
     platforms = plan.get("platforms")
-    require(isinstance(platforms, dict)
-            and set(platforms) == {profile["id"] for profile in authority["profiles"]}
+    require(isinstance(platforms, dict) and platforms.keys() == profiles.keys()
             and all(status in ("qualified", "preview") for status in platforms.values()),
             "plan.platforms must name every authority profile with qualified or preview")
     directories = {lane: window_root / lane for lane in LANES}
@@ -230,7 +231,7 @@ def collect(root: Path, release: str, candidate: str, window_root: Path, plan: d
     for label, client in summary["clients"].items():
         subject(client, release, candidate, label + " client")
         require(client.get("status") == "passed", f"{label} client failed")
-        composer.check_live(LABELS[label], client["live_acceptance"], manifest)
+        composer.check_live(profiles[LABELS[label]], client["live_acceptance"], manifest)
     rr = summary["restoration"]
     raw_restoration = load(runtime / "restoration.json")
     require(all(key in raw_restoration for key in (
@@ -307,7 +308,6 @@ def collect(root: Path, release: str, candidate: str, window_root: Path, plan: d
             and wp.get("candidate") == candidate, "container preflight failed or differs from candidate")
     client_digests = {"mac": pf["mac_binary_sha256"], "windows": wp["binary_sha256"],
                       "linux": hp["client_binary_sha256"]}
-    profiles = {row["id"]: row for row in authority["profiles"]}
     for label, profile in LABELS.items():
         client = summary["clients"][label]
         require(client_digests[label] == profiles[profile]["client_distribution"]["binary_sha256"],
@@ -550,7 +550,12 @@ def collect(root: Path, release: str, candidate: str, window_root: Path, plan: d
         evidence["composed"]["runtime_qualification"][lane + "-windows-native"]["scope"] = (
             "Selected component qualification is separate from the failed, founder-waived native campaign.")
     for lane, path in routes.items():
-        composer.check_route(lane, load(path), candidate)
+        receipt = load(path)
+        composer.check_route(lane, receipt, candidate)
+        try:
+            pins.require_route_restart(receipt, manifest, lane)
+        except ValueError as error:
+            require(False, str(error))
     composer.check_restoration(restoration, tuple(routes), candidate,
                                composer.published_incumbent_digests(root, release),
                                {lane + "-native": evidence[lane] for lane in waivers})

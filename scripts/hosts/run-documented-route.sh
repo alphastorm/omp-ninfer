@@ -214,7 +214,7 @@ for line in "${STEP_LINES[@]}"; do
     # over ssh from a terminal that never closes that EOF never comes.
     eval "$text" </dev/null
   fi
-  if [[ "$slug" == survives-restart && -f "$CLONE/compatibility.json" ]]; then
+  if [[ "$slug" == survives-restart && $(lane) == rtx5090-macos-client && -f "$CLONE/compatibility.json" ]]; then
     # Keep the documented block byte-identical. Sample the pin before closing its tunnel.
     RESTART_PIN=$(python3 "$ROUTE_RUNNER_SCRIPTS/runtime_spec_cost.py" check-route "$CLONE" \
       "http://127.0.0.1:$TUNNEL_PORT/v1/ninfer/status" "$HOME/.omp/agent/ninfer-beta.key")

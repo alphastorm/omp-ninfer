@@ -230,20 +230,22 @@ def current_addresses(lane: str) -> list[dict]:
             for step, block in documented_route.lane_blocks(DOCUMENT, lane)]
 
 
-def check_live(profile: str, live: dict, manifest: dict) -> None:
-    """The live run's own observations, never an exit status, decide a client receipt."""
+def check_live(profile: dict, live: dict, manifest: dict) -> None:
+    """The live run must prove the container runtime selected by this platform profile."""
+    label = profile["id"]
     try:
-        pins.require_observation(live, manifest.get("spec_cost_table", {}).get("table", {}).get("sha256"), profile)
+        digest = pins.runtime_table_digest(manifest, profile["runtime"], container_only=True)
+        pins.require_observation(live, digest, label)
     except ValueError as error:
-        require(False, str(error))
+        require(False, f"{label}: {error}")
     for key in LIVE_TRUE:
         value = live.get(key)
         require(value is True or (isinstance(value, int) and not isinstance(value, bool) and value >= 1),
-                f"{profile}: live acceptance did not observe {key}")
+                f"{label}: live acceptance did not observe {key}")
     counts = live.get("event_counts", {})
     require(counts.get("tool_execution_start") == 1 and counts.get("tool_execution_end") == 1,
-            f"{profile}: expected exactly one tool execution, saw {counts}")
-    require(live.get("raw_transcript_included") is False, f"{profile}: raw transcript included")
+            f"{label}: expected exactly one tool execution, saw {counts}")
+    require(live.get("raw_transcript_included") is False, f"{label}: raw transcript included")
     ninfer = manifest["components"]["ninfer"]
     identity = {
         "runtime_image_digest": ninfer["oci_manifest_digest"],
@@ -252,17 +254,21 @@ def check_live(profile: str, live: dict, manifest: dict) -> None:
         "model_sha256": manifest["components"]["model"]["artifact_sha256"],
     }
     for key, value in identity.items():
-        require(live.get(key) == value, f"{profile}: observed {key} {live.get(key)!r}, manifest {value}")
+        require(live.get(key) == value, f"{label}: observed {key} {live.get(key)!r}, manifest {value}")
     closed = live.get("fail_closed", {})
     require(isinstance(closed.get("exit_code"), int) and closed["exit_code"] != 0,
-            f"{profile}: fail-closed request did not fail")
+            f"{label}: fail-closed request did not fail")
     require(closed.get("no_model_response") is True and closed.get("only_selected_local_provider_observed") is True,
-            f"{profile}: fail-closed request reached a model or another provider")
+            f"{label}: fail-closed request reached a model or another provider")
 
 
 def check_native_observations(lane: str, observations: Any) -> None:
     """A native lane's own live run, never its exit status, decides its public-install receipt."""
     require(isinstance(observations, dict), f"{lane}: native acceptance observations are missing")
+    try:
+        pins.require_observation(observations.get("structured_client", {}), None, lane)
+    except ValueError as error:
+        require(False, str(error))
     for key in NATIVE_OBSERVED:
         require(observations.get(key) is True, f"{lane}: native acceptance did not observe {key}")
     calls = observations.get("server_tool_calls")
@@ -598,8 +604,9 @@ def platform_receipt(release: str, as_of: str, profile: dict, evidence: dict,
     require(evidence.get("binary_sha256") == distribution["binary_sha256"],
             f"{profile['id']}: installed binary {evidence.get('binary_sha256')!r} is not the "
             "published client")
-    check_live(profile["id"], evidence["live_acceptance"], manifest)
-    require(evidence["live_acceptance"].get("omp_version") == f"omp/{omp['distribution_version']}",
+    live = evidence["live_acceptance"]
+    check_live(profile, live, manifest)
+    require(live.get("omp_version") == f"omp/{omp['distribution_version']}",
             f"{profile['id']}: observed client version differs from the manifest")
     return {
         "schema_version": 1,
@@ -613,9 +620,8 @@ def platform_receipt(release: str, as_of: str, profile: dict, evidence: dict,
         "source": {"repository": omp["upstream_repository"], "tag": omp["upstream_tag"],
                    "commit": omp["upstream_commit"], "tree": omp["upstream_tree"]},
         "client": dict(distribution),
-        "live_acceptance": {**public_observations(evidence["live_acceptance"]),
-                            **({"spec_cost_table": evidence["live_acceptance"]["spec_cost_table"]}
-                               if "spec_cost_table" in manifest else {})},
+        "live_acceptance": {**public_observations(live),
+                            **({"spec_cost_table": live["spec_cost_table"]} if "spec_cost_table" in live else {})},
         "checks": {
             "new_client_asset_and_binary_identity": "passed",
             "new_client_clean_install": "passed",
@@ -839,12 +845,10 @@ def main() -> int:
         raw = routes[lane].read_bytes()
         receipt = json.loads(raw)
         check_route(lane, receipt, candidate)
-        if lane == "rtx5090-macos-client":
-            try:
-                pins.require_observation(receipt, manifest.get("spec_cost_table", {}).get("table", {}).get("sha256"),
-                                         "documented RTX 5090 restart")
-            except ValueError as error:
-                require(False, str(error))
+        try:
+            pins.require_route_restart(receipt, manifest, lane)
+        except ValueError as error:
+            require(False, str(error))
         if lane in waived:
             waiver = load(ROOT / waived[lane]["founder_waiver"]["repository_path"])
             require(waiver["evidence_sha256"]["documented-route.json"] == sha256(raw),

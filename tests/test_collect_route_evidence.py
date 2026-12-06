@@ -132,6 +132,30 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(Path(path).name, lane + "-run.json")
             self.assertEqual(Path(path).read_bytes(), sources[lane].read_bytes())
 
+    def test_pinned_container_evidence_requires_its_restart_but_no_native_pin(self):
+        manifest_path = self.root / "releases" / self.release / "manifest.json"
+        manifest = COLLECT.load(manifest_path)
+        digest = "f" * 64
+        outcome = {"state": "loaded", "on_refusal": "error", "expected_sha256": digest,
+                   "loaded_sha256": digest, "refusal_reason": None, "costs_pinned": True}
+        manifest["spec_cost_table"] = {"table": {"sha256": digest}}
+        atomic_write_json(manifest_path, manifest)
+
+        def observe_container(value):
+            for client in value["clients"].values():
+                client["live_acceptance"]["spec_cost_table"] = outcome
+
+        self.change("rtx5090/final-summary.json", observe_container)
+        self.assert_refused_without_writes("rtx5090-macos-client documented restart.*strictly loaded")
+        self.change("rtx5090/mac-route.json", lambda value: value.update(spec_cost_table=outcome))
+        evidence, _ = self.collect()
+        self.assertEqual(evidence["platforms"]["windows-docker-local"]["live_acceptance"]["spec_cost_table"], outcome)
+        for gpu in ("rtx3090", "rtx4090"):
+            self.assertNotIn("spec_cost_table", evidence[gpu]["observations"]["structured_client"])
+        self.change("rtx3090/evidence/behavior-evidence.json",
+                    lambda value: value["live_acceptance"].update(spec_cost_table=outcome))
+        self.assert_refused_without_writes("rtx3090: unsolicited spec cost table outcome")
+
     def test_restoration_accepts_an_older_ready_release_after_a_newer_publication(self):
         newer = deepcopy(FIXTURES.predecessor(self.root, self.release))
         major, minor, patch = COLLECT.composer.product_version(newer["release"])

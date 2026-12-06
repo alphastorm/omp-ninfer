@@ -28,6 +28,7 @@ def status_at(endpoint: str, key: str, timeout: float = 5.0) -> dict:
 
 
 def release_status(manifest: dict, endpoint: str, key_file: Path) -> dict | None:
+    """Sample a restart of the manifest's primary container, never a native variant."""
     if "spec_cost_table" not in manifest:
         return None
     status = status_at(endpoint, key_file.read_text(encoding="utf-8").strip())
@@ -75,19 +76,24 @@ def staging_directory(checkpoints: Path) -> Path:
     return checkpoints.with_name(checkpoints.name + "-spec-cost")
 
 
+def verify_serve_config(config: dict) -> list[str]:
+    # The published runtime inherits the CUDA base entrypoint and supplies serve as Cmd.
+    pins.require(config.get("Entrypoint") == ["/opt/nvidia/nvidia_entrypoint.sh"],
+                 "NInfer container entrypoint differs from the CUDA runtime image")
+    command = config.get("Cmd")
+    pins.require(isinstance(command, list) and command and command[0] == "/usr/local/bin/ninfer-serve",
+                 "NInfer server command must invoke /usr/local/bin/ninfer-serve")
+    return command
+
+
 def verify_mount(inspected: dict, source: Path, digest: str, policy: str) -> None:
     mounts = [mount for mount in inspected["Mounts"] if mount.get("Destination") == pins.MOUNT_TARGET]
     pins.require(len(mounts) == 1 and mounts[0]["Type"] == "bind" and mounts[0]["RW"] is False
                  and os.path.samefile(mounts[0]["Source"], source),
                  "NInfer spec cost mount differs from the dedicated read-only directory")
-    config = inspected["Config"]
-    # The published runtime inherits the CUDA base entrypoint and supplies serve as Cmd.
-    pins.require(config.get("Entrypoint") == ["/opt/nvidia/nvidia_entrypoint.sh"],
-                 "NInfer container entrypoint differs from the CUDA runtime image")
-    command = config["Cmd"]
+    command = verify_serve_config(inspected["Config"])
     options = pin_arguments(digest, policy)
-    pins.require(command and command[0] == "/usr/local/bin/ninfer-serve"
-                 and all(command.count(flag) == 1 and command[command.index(flag) + 1] == value
+    pins.require(all(command.count(flag) == 1 and command[command.index(flag) + 1] == value
                          for flag, value in zip(options[::2], options[1::2]))
                  and not any(arg.split("=", 1)[0] in pins.TABLE_FLAGS - set(options[::2])
                              or "=" in arg and arg.split("=", 1)[0] in pins.TABLE_FLAGS for arg in command),

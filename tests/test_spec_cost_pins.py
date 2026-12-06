@@ -196,10 +196,14 @@ class ReleasePinTests(unittest.TestCase):
         self.assertEqual(pins.observe(degraded, digest, "adaptive")["state"], "degraded")
         with self.assertRaisesRegex(ValueError, "error startup"):
             pins.observe(degraded, digest)
-        with self.assertRaisesRegex(SystemExit, "strictly loaded"):
-            check_live("windows-docker-local", {"spec_cost_table": degraded}, self.manifest)
         identity = self.manifest["runtime_identity"]
         engine = self.manifest["components"]["ninfer"]
+        profile = {"id": "windows-docker-local", "runtime": {
+            "server_binary_sha256": engine["server_binary_sha256"],
+            "configuration_sha256": identity["configuration_sha256"],
+            "model_sha256": self.manifest["components"]["model"]["artifact_sha256"]}}
+        with self.assertRaisesRegex(SystemExit, "strictly loaded"):
+            check_live(profile, {"spec_cost_table": degraded}, self.manifest)
         receipt = {"status": "passed", "hardware_id_sha256": self.hardware, "spec_cost_table": loaded,
                    "identity": {"deployment_profile": identity["deployment_profile"],
                                 "config_sha256": identity["configuration_sha256"],
@@ -223,13 +227,21 @@ class ReleasePinTests(unittest.TestCase):
         status = {**outcome, "backend": "dflash2", "length_policy": "adaptive", "draft_window": 7,
                   "calibrated": False, "calibration_anchors": 0, "calibration_contexts": 0,
                   "calibration_seconds": 0.0, "target_widths": [1, 4, 8]}
-        self.assertEqual(pins.observe(status, digest, "adaptive"), outcome)
+        for calibrated in (False, True):
+            with self.subTest(calibrated=calibrated):
+                self.assertEqual(pins.observe({**status, "calibrated": calibrated}, digest, "adaptive"), outcome)
         with self.assertRaisesRegex(ValueError, "error startup"):
             pins.observe({**status, "on_refusal": "error"}, digest)
         with self.assertRaisesRegex(ValueError, "adaptive startup"):
             pins.observe({**status, "refusal_reason": "internal_error"}, digest, "adaptive")
-        with self.assertRaisesRegex(SystemExit, "strictly loaded"):
-            check_live("windows-docker-local", {"spec_cost_table": outcome}, self.manifest)
+
+    def test_production_degradation_requires_a_boolean_calibration_result(self):
+        digest = pins.sha256(RAW)
+        outcome = {"state": "degraded", "on_refusal": "adaptive", "expected_sha256": digest,
+                   "loaded_sha256": None, "refusal_reason": "table_unavailable", "costs_pinned": False}
+        for calibration in ({}, *({"calibrated": value} for value in (None, 0, 1, "false", []))):
+            with self.subTest(calibration=calibration), self.assertRaisesRegex(ValueError, "adaptive startup"):
+                pins.observe({**outcome, **calibration}, digest, "adaptive")
 
     @unittest.skipUnless(hasattr(os, "geteuid"), "runtime host staging uses POSIX ownership")
     def test_dedicated_bind_never_substitutes_cached_bytes_for_missing_pin(self):
@@ -264,32 +276,37 @@ class ReleasePinTests(unittest.TestCase):
 
 @unittest.skipUnless(hasattr(os, "geteuid"), "runtime capture uses POSIX ownership")
 class CaptureTests(unittest.TestCase):
+    def capture_inputs(self, root):
+        model = root / "model"
+        model.write_bytes(b"model fixture")
+        lane = fixture.gate.load(ROOT / "profiles/rtx5090/qwen4.json")
+        lane["model"].update(artifact_bytes=model.stat().st_size, artifact_sha256=pins.sha256(model.read_bytes()))
+        template = root / LANE_TEMPLATE
+        template.write_bytes(json_bytes(lane))
+        gpu = "NVIDIA GeForce RTX 5090, GPU-00000000-1b11-2c22-3d33-440000000000"
+        args = argparse.Namespace(release="v1.0.0", image=pins.REFERENCE + "sha256:" + "a"*64,
+                                  source_commit="b"*40, binary_sha256="c"*64, hardware_id_sha256=capture.hardware_digest(gpu),
+                                  model=model, lane_template=template, out=root / "new",
+                                  seccomp=ROOT / "examples/manual-tunnel/ninfer_io_uring_seccomp.json", timeout=5)
+        return args, lane, gpu
+
     def test_capture_uses_release_constraints_and_disposes_private_state(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
-            model = root / "model"
-            model.write_bytes(b"model fixture")
-            lane = fixture.gate.load(ROOT / "profiles/rtx5090/qwen4.json")
-            lane["model"].update(artifact_bytes=model.stat().st_size, artifact_sha256=pins.sha256(model.read_bytes()))
-            template = root / LANE_TEMPLATE
-            template.write_bytes(json_bytes(lane))
-            gpu = "NVIDIA GeForce RTX 5090, GPU-00000000-1b11-2c22-3d33-440000000000"
-            args = argparse.Namespace(release="v1.0.0", image=pins.REFERENCE + "sha256:" + "a"*64,
-                                      source_commit="b"*40, binary_sha256="c"*64, hardware_id_sha256=capture.hardware_digest(gpu),
-                                      model=model, lane_template=template, out=root / "new",
-                                      seccomp=ROOT / "examples/manual-tunnel/ninfer_io_uring_seccomp.json", timeout=5)
+            args, lane, gpu = self.capture_inputs(root)
             commands = []
+            config = {"Entrypoint": ["/opt/nvidia/nvidia_entrypoint.sh"]}
 
             def engine(*argv, **_):
                 commands.append(argv)
                 if argv[0] == "create":
                     self.assertNotIn("--entrypoint", argv)
-                    self.assertEqual(argv[argv.index(args.image) + 1:][:2],
-                                     ("/usr/local/bin/ninfer-serve", "/models/model.ninfer"))
+                    config["Cmd"] = argv[argv.index(args.image) + 1:]
+                    self.assertEqual(config["Cmd"][:2], ("/usr/local/bin/ninfer-serve", "/models/model.ninfer"))
                     self.assertEqual(argv[argv.index("--publish") + 1], "127.0.0.1:29999:8080")
                     self.assertEqual(argv[argv.index("--memory") + 1], f"{lane['container_memory_mib']}m")
                     self.assertEqual(argv[argv.index("--memory-swap") + 1], argv[argv.index("--memory") + 1])
-                    self.assertIn("type=bind,source=" + str(model) + ",target=/models/model.ninfer,readonly", argv)
+                    self.assertIn("type=bind,source=" + str(args.model) + ",target=/models/model.ninfer,readonly", argv)
                     self.assertTrue(set(lane["arguments"]) <= set(argv), "must keep durable tuning unchanged")
                     self.assertNotIn("--spec-cost-table", argv)
                     export = next(arg for arg in argv if arg.endswith(",target=/capture"))
@@ -297,6 +314,8 @@ class CaptureTests(unittest.TestCase):
                     self.assertFalse((output / pins.TABLE_NAME).exists())
                     (output / pins.TABLE_NAME).write_bytes(RAW)
                     return "disposable-id"
+                if argv[:2] == ("container", "inspect"):
+                    return json.dumps(config)
                 if "sha256sum" in argv:
                     return args.binary_sha256 + "  /usr/local/bin/ninfer-serve"
                 if "nvidia-smi" in argv:
@@ -322,8 +341,46 @@ class CaptureTests(unittest.TestCase):
                 self.assertEqual(commands[-1], ("rm", "--force", "disposable-id"))
                 self.assertEqual({p.name for p in args.out.iterdir()}, {pins.TABLE_NAME, "capture.json"})
                 self.assertEqual(receipt["table_sha256"], pins.sha256(RAW))
-                self.assertEqual(receipt["lane_template_sha256"], pins.sha256(template.read_bytes()))
+                self.assertEqual(receipt["lane_template_sha256"], pins.sha256(args.lane_template.read_bytes()))
                 self.assertEqual(receipt["hardware_id_sha256"], args.hardware_id_sha256)
                 with self.assertRaises(FileExistsError):
                     capture.capture(args)
                 self.assertEqual(commands[-1], ("rm", "--force", "disposable-id"))
+
+    def test_capture_refuses_altered_launch_config_before_start(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            args, _, gpu = self.capture_inputs(root)
+            entrypoint = ["/opt/nvidia/nvidia_entrypoint.sh"]
+            serve = ["/usr/local/bin/ninfer-serve", "/models/model.ninfer"]
+            for index, (config, message) in enumerate((
+                ({"Cmd": serve}, "entrypoint differs"),
+                ({"Entrypoint": None, "Cmd": serve}, "entrypoint differs"),
+                ({"Entrypoint": [], "Cmd": serve}, "entrypoint differs"),
+                ({"Entrypoint": ["/bin/sh"], "Cmd": serve}, "entrypoint differs"),
+                ({"Entrypoint": [*entrypoint, "/bin/sh"], "Cmd": serve}, "entrypoint differs"),
+                ({"Entrypoint": entrypoint, "Cmd": ["/bin/sh"]}, "server command"),
+            )):
+                args.out = root / f"refused-{index}"
+                commands = []
+
+                def engine(*argv, **_):
+                    commands.append(argv)
+                    if "sha256sum" in argv:
+                        return args.binary_sha256
+                    if "nvidia-smi" in argv:
+                        return gpu
+                    if argv[0] == "create":
+                        return "disposable-id"
+                    if argv[:2] == ("container", "inspect"):
+                        return json.dumps(config)
+                    if argv[0] == "start":
+                        self.fail("capture started before checking the inherited entrypoint and serve command")
+                    return ""
+
+                with (self.subTest(config=config), patch.object(capture, "docker", side_effect=engine),
+                      patch.object(capture, "private_port", return_value=29999)):
+                    with self.assertRaisesRegex(ValueError, message):
+                        capture.capture(args)
+                    self.assertEqual(commands[-1], ("rm", "--force", "disposable-id"))
+                    self.assertEqual(list(args.out.iterdir()), [])

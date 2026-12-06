@@ -30,6 +30,8 @@ from omp_client_environment import client_environment, temporary_client_home
 from stock_omp_session_proof import Omp, SEED, RECALL_BUILD, RECALL_BOTH, BUILD, NAME, recalls
 
 ROOT = Path(__file__).resolve().parents[1]
+CONTAINER_MODES = {"rtx5090-macos-client": "manual-ssh-tunnel",
+                   "rtx5090-windows-client": "native-windows-docker-local"}
 SPEC = importlib.util.spec_from_file_location("client_probe", ROOT / "scripts/hosts/omp-client-probe.py")
 probe = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(probe)
@@ -64,13 +66,13 @@ def documented_model_id(lane):
     return provider_model_id(block.text, ROOT)
 
 
-def container_configuration(root, release, lane):
+def container_configuration(root, release, lane, *, manifest=None):
     """Read the selected route's release snapshot, bound to its actual launch identity."""
     from verify_release import argument_value, configuration_identity
     directory = root / "releases" / release
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    mode = {"rtx5090-macos-client": "manual-ssh-tunnel",
-            "rtx5090-windows-client": "native-windows-docker-local"}[lane]
+    if manifest is None:
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    mode = CONTAINER_MODES[lane]
     profiles = [json.loads(path.read_text(encoding="utf-8"))
                 for path in (directory / "profiles").glob("*.json")]
     selected = [profile for profile in profiles if profile.get("installation_mode") == mode]
@@ -80,6 +82,8 @@ def container_configuration(root, release, lane):
     if (profile.get("release") != release
             or configuration_identity(profile) != manifest["runtime_identity"]["configuration_sha256"]):
         raise ValueError("container acceptance profile must match its manifest configuration identity")
+    if profile["server"].get("spec_cost_table") != manifest.get("spec_cost_table", {}).get("table"):
+        raise ValueError("container acceptance profile must select the manifest's spec cost table")
     args = profile["server"]["arguments"]
     result = {"max_context": int(argument_value(args, "--max-context")),
               "concurrency": int(argument_value(args, "--max-concurrency")),
@@ -326,11 +330,11 @@ def main(argv=None):
     context_window, concurrency = 131072, 1  # Serial synthetic rehearsal, not a shipping-policy claim.
     runtime_configuration = None
     pinned_manifest = None
-    if args.lane.startswith("rtx5090-") and not args.local_rehearsal:
+    if args.lane in CONTAINER_MODES and not args.local_rehearsal:
         release = args.release or json.loads((ROOT / "compatibility.json").read_text(encoding="utf-8"))["product_release"]
         try:
-            runtime_configuration = container_configuration(ROOT, release, args.lane)
             manifest = json.loads((ROOT / "releases" / release / "manifest.json").read_bytes())
+            runtime_configuration = container_configuration(ROOT, release, args.lane, manifest=manifest)
             if "spec_cost_table" in manifest:
                 pinned_manifest = manifest
         except (OSError, ValueError, KeyError, TypeError) as error:

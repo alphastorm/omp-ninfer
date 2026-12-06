@@ -89,6 +89,22 @@ def strict_outcome(digest: str) -> dict:
             "loaded_sha256": digest, "refusal_reason": None, "costs_pinned": True}
 
 
+def runtime_table_digest(manifest: dict, runtime: dict, *, container_only: bool = False) -> str | None:
+    """The product pin belongs to the exact container runtime, not its client's profile label."""
+    if "spec_cost_table" not in manifest:
+        return None
+    components = manifest["components"]
+    matches = (runtime["server_binary_sha256"] == components["ninfer"]["server_binary_sha256"]
+               and runtime["configuration_sha256"] == manifest["runtime_identity"]["configuration_sha256"]
+               and runtime["model_sha256"] == components["model"]["artifact_sha256"])
+    require(matches or not container_only, "selected runtime does not match the pinned RTX 5090 container")
+    if not matches:
+        return None
+    digest = manifest["spec_cost_table"]["table"]["sha256"]
+    require(is_sha(digest), "requested spec cost table must bind an expected SHA-256")
+    return digest
+
+
 def observe(value, expected: str | None, policy: str = "error", *, capture: bool = False) -> dict | None:
     """Check authenticated engine status; project only the public, stable fields."""
     if value is None and expected is None and not capture:
@@ -109,7 +125,8 @@ def observe(value, expected: str | None, policy: str = "error", *, capture: bool
                  and value.get("calibrated") is False)
         if policy == "adaptive" and state == "degraded":
             # A healthy adaptive startup may exhaust its budget without finding timing anchors.
-            valid = pinned is False and loaded is None and isinstance(reason, str) and reason in REFUSALS
+            valid = (pinned is False and loaded is None and isinstance(reason, str) and reason in REFUSALS
+                     and type(value.get("calibrated")) is bool)
     require(request_ok and valid, f"authenticated spec cost table did not satisfy {policy} startup")
     return outcome
 
@@ -122,6 +139,13 @@ def require_observation(document: dict, digest: str | None, label: str) -> None:
     outcome = document.get("spec_cost_table")
     require(outcome == strict_outcome(digest) and outcome["costs_pinned"] is True,
             f"{label}: spec cost table must be strictly loaded with the expected active SHA-256")
+
+
+def require_route_restart(receipt: dict, manifest: dict, lane: str) -> None:
+    """Only the Mac runner records the scripted restart of the pinned container."""
+    digest = (manifest.get("spec_cost_table", {}).get("table", {}).get("sha256")
+              if lane == "rtx5090-macos-client" else None)
+    require_observation(receipt, digest, f"{lane} documented restart")
 
 
 def subject_pin(binding: dict | None) -> dict:

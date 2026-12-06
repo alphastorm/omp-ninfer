@@ -1915,12 +1915,10 @@ def validate_route_provenance(root: Path, release: str, qualification: dict, rou
         if path is None:
             continue
         receipt = load_json(path)
-        if lane == "rtx5090-macos-client":
-            try:
-                pins.require_observation(receipt, manifest.get("spec_cost_table", {}).get("table", {}).get("sha256"),
-                                         "documented RTX 5090 restart")
-            except ValueError as error:
-                errors.append(str(error))
+        try:
+            pins.require_route_restart(receipt, manifest, lane)
+        except ValueError as error:
+            errors.append(str(error))
         require(receipt.get("artifact_type") == "omp_ninfer_documented_route_run"
                 and receipt.get("lane") == lane and receipt.get("status") == "passed",
                 f"{lane} runner receipt must pass for this lane", errors)
@@ -2918,6 +2916,11 @@ def validate_native_route_policy(root: Path, release: str, manifest: dict[str, A
         require(receipt.get("status") == "passed" and receipt.get("release") == release
                 and receipt.get("lane") == variant["id"],
                 f"{label} must pass for this release and lane", errors)
+        structured = receipt.get("observations", {}).get("structured_client", {})
+        try:
+            pins.require_observation(structured, None, label)
+        except (TypeError, ValueError) as error:
+            errors.append(str(error))
         if (product_version(release) or (0, 0, 0)) >= (0, 18, 0):
             candidate = frozen_product_candidate(root, release, qualification, errors)
             omp = manifest["components"]["omp"]
@@ -2929,8 +2932,7 @@ def validate_native_route_policy(root: Path, release: str, manifest: dict[str, A
             require(candidate is not None and source.get("candidate_commit") == candidate,
                     f"{label} source.candidate_commit must match the frozen product subject", errors)
             validate_observed_native_client(install.get("client"), omp, f"{label} nested install", errors)
-            require(receipt.get("observations", {}).get("structured_client", {}).get("omp_version")
-                    == f"omp/{omp.get('distribution_version')}",
+            require(structured.get("omp_version") == f"omp/{omp.get('distribution_version')}",
                     f"{label} structured_client.omp_version must match the observed stock client", errors)
             validate_native_installed_record(receipt.get("installed"), variant, label, errors)
             validate_native_installed_record(install.get("installed"), variant,
@@ -4562,12 +4564,13 @@ def validate(
             filename = reference.get("url", "").rsplit("/", 1)[-1]
             path = manifest_path.parent / "acceptance" / filename
             try:
+                digest = pins.runtime_table_digest(manifest, row["runtime"], container_only=True)
                 require(path.is_file() and sha256_file(path) == reference.get("sha256"),
                         f"{row['id']}: pinned platform acceptance must bind its retained receipt", errors)
                 if path.is_file():
-                    pins.require_observation(load_json(path).get("live_acceptance", {}), pin.digest, row["id"])
-            except (ContractError, OSError, ValueError, TypeError) as error:
-                errors.append(str(error))
+                    pins.require_observation(load_json(path).get("live_acceptance", {}), digest, row["id"])
+            except (ContractError, OSError, ValueError, TypeError, KeyError) as error:
+                errors.append(f"{row['id']}: {error}")
     if runtime_shape:
         expected = {key: value for key, value in runtime_shape.items()
                     if key not in ("public_model_id", "require_origin_auth")}

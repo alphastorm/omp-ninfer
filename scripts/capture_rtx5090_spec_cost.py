@@ -15,7 +15,7 @@ import time
 import urllib.error
 from uuid import UUID, uuid4
 
-from runtime_spec_cost import status_at
+from runtime_spec_cost import status_at, verify_serve_config
 import spec_cost_pins as pins
 from verify_release import argument_value, lane_template_errors, sha256_file
 
@@ -131,6 +131,9 @@ def capture(args) -> dict:
         port = private_port()
         container = docker(*capture_command(args, lane, model, scratch, export, f"ninfer-pin-capture-{uuid4().hex}", port))
         try:
+            # The stopped container shows the entrypoint inherited from the digest-pinned image
+            # and the effective Cmd Docker will start, not the image's overridden default Cmd.
+            verify_serve_config(json.loads(docker("container", "inspect", "--format", "{{json .Config}}", container)))
             docker("start", container)
             published = docker("port", container, "8080/tcp")
             pins.require(published == f"127.0.0.1:{port}", "capture did not bind its disposable loopback port")
