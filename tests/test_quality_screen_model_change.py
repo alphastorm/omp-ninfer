@@ -71,16 +71,18 @@ def run_directory(root, p, position, job, arm, kind):
                            "secret_leaks": 0, "secret_leak_fingerprints": []})
     dump(directory / "scores.json", {"per_case": scored})
     files = {n: gate.file_sha(directory / n) for n in ("responses.jsonl", "scores.json", "manifest.json")}
+    pin = ({"spec_cost_table": gate.pins.strict_outcome(subject["spec_cost_table_sha256"])}
+           if "spec_cost_table_sha256" in subject else {})
     dump(receipt, {"files_sha256": files, "kind": kind, "passed": True, "complete": True, "errors": 0,
                    "client_concurrency": 1, "reasoning": "low", "temperature": 0,
                    "prompt_membership": gate.quality.prompt_membership(gate.IDS[kind]), "prompts_sha256": prompts,
                    "quality_tool_sha256": p["tools_sha256"]["quality_screen.py"], "scorers_sha256": p["scorers_sha256"],
-                   "release_profile_sha256": subject["profile_sha256"], "runtime_identity": {
+                   "release_profile_sha256": subject["profile_sha256"], **pin, "runtime_identity": {
                        "source_dirty": False, "build_profile": "rtx5090", "patch_stack_sha": subject["source_commit"],
                        **{k: subject[k] for k in ("model_id", "model_artifact_sha256", "binary_sha256", "config_sha256")}}})
     dump(server, {"profile_sha256": subject["profile_sha256"], "image": subject["image_reference"],
                   "model_sha256": subject["model_artifact_sha256"], "binary_sha256": subject["binary_sha256"],
-                  "checkpoint_initially_empty": True, "release_profile_deviations": [], "utc": stamp.isoformat()})
+                  "checkpoint_initially_empty": True, "release_profile_deviations": [], "utc": stamp.isoformat(), **pin})
     return str(run)
 
 

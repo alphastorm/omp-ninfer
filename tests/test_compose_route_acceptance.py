@@ -42,6 +42,10 @@ from acceptance_fixtures import (
     STAGED_ROUTE_ACCEPTANCE, UPSTREAM, client_distribution, native_evidence, route_receipt,
 )
 
+PLATFORM_RUNTIME = {"server_binary_sha256": LIVE["runtime_server_binary_sha256"],
+                    "configuration_sha256": LIVE["runtime_configuration_sha256"],
+                    "model_sha256": LIVE["model_sha256"]}
+
 def refused(function, *arguments) -> str:
     with unittest.TestCase().assertRaises(SystemExit) as caught:
         function(*arguments)
@@ -145,23 +149,27 @@ class RestorationAuditTests(unittest.TestCase):
 
 
 class LiveEvidenceTests(unittest.TestCase):
+    @staticmethod
+    def profile(label: str) -> dict:
+        return {"id": label, "runtime": dict(PLATFORM_RUNTIME)}
+
     def test_complete_live_evidence_against_the_manifest_runtime_is_accepted(self) -> None:
-        MODULE.check_live("darwin-remote-ssh", deepcopy(LIVE), MANIFEST)
+        MODULE.check_live(self.profile("darwin-remote-ssh"), deepcopy(LIVE), MANIFEST)
 
     def test_a_run_against_another_runtime_image_is_refused(self) -> None:
         live = deepcopy(LIVE)
         live["runtime_image_digest"] = "sha256:" + "9" * 64
-        self.assertIn("runtime_image_digest", refused(MODULE.check_live, "linux-docker-local", live, MANIFEST))
+        self.assertIn("runtime_image_digest", refused(MODULE.check_live, self.profile("linux-docker-local"), live, MANIFEST))
 
     def test_a_missing_continuation_nonce_is_refused(self) -> None:
         live = deepcopy(LIVE)
         live["continuation_exact_nonce"] = False
-        self.assertIn("continuation_exact_nonce", refused(MODULE.check_live, "windows-docker-local", live, MANIFEST))
+        self.assertIn("continuation_exact_nonce", refused(MODULE.check_live, self.profile("windows-docker-local"), live, MANIFEST))
 
     def test_a_turn_without_exactly_one_tool_execution_is_refused(self) -> None:
         live = deepcopy(LIVE)
         live["event_counts"]["tool_execution_end"] = 0
-        self.assertIn("one tool execution", refused(MODULE.check_live, "darwin-remote-ssh", live, MANIFEST))
+        self.assertIn("one tool execution", refused(MODULE.check_live, self.profile("darwin-remote-ssh"), live, MANIFEST))
 
     def test_a_fail_closed_request_that_succeeded_or_reached_a_model_is_refused(self) -> None:
         for field, value in (("exit_code", 0), ("no_model_response", False),
@@ -169,11 +177,12 @@ class LiveEvidenceTests(unittest.TestCase):
             with self.subTest(field=field):
                 live = deepcopy(LIVE)
                 live["fail_closed"][field] = value
-                self.assertIn("fail-closed", refused(MODULE.check_live, "darwin-remote-ssh", live, MANIFEST))
+                self.assertIn("fail-closed", refused(MODULE.check_live, self.profile("darwin-remote-ssh"), live, MANIFEST))
 
 
 class PlatformReceiptTests(unittest.TestCase):
-    PROFILE = {"id": "darwin-remote-ssh", "client_distribution": client_distribution("darwin-arm64")}
+    PROFILE = {"id": "darwin-remote-ssh", "runtime": PLATFORM_RUNTIME,
+               "client_distribution": client_distribution("darwin-arm64")}
 
     def evidence(self, binary: str) -> dict:
         return {"binary_sha256": binary, "live_acceptance": deepcopy(LIVE),
@@ -258,7 +267,7 @@ class UpstreamCompositionTests(unittest.TestCase):
         authority = {"product_release": self.release, "composition": {"status": "v9.9.8", "blockers": []},
                      "profiles": [{
                          "id": profile, "status": ACCEPTED[profile], "installable": ACCEPTED[profile] == "qualified",
-                         "blockers": [], "gpu_qualification": {"status": "qualified"},
+                         "blockers": [], "gpu_qualification": {"status": "qualified"}, "runtime": PLATFORM_RUNTIME,
                          "acceptance_receipt": {"url": f"https://example.invalid/{profile}.json", "sha256": "0" * 64}}
                          for profile in MODULE.OMP_PROFILE_PLATFORMS]}
         platforms = {platform: client_distribution(platform, digest * 64)
@@ -771,6 +780,7 @@ class UpstreamCompositionTests(unittest.TestCase):
             ("nested_source", "product_release", "v0.17.0"),
             ("nested_client", "version", "omp/18.2.3"),
             ("structured_client", "omp_version", "omp/18.2.3"),
+            ("structured_client", "spec_cost_table", MODULE.pins.strict_outcome("f" * 64)),
         ):
             with self.subTest(section=section, field=field):
                 receipt, external = deepcopy(original), deepcopy(original_external)
@@ -789,7 +799,8 @@ class UpstreamCompositionTests(unittest.TestCase):
                 validate_native_route_policy(
                     self.root, self.release, MODULE.load(self.release_root / "manifest.json"),
                     qualification, errors)
-                self.assertTrue(any(field in error for error in errors), errors)
+                message = "unsolicited spec cost table outcome" if field == "spec_cost_table" else field
+                self.assertTrue(any(message in error for error in errors), errors)
 
     def test_every_late_refusal_preserves_the_entire_tree(self):
         for case in ("downloads", "last route", "documents", "blocks", "document change"):
@@ -1508,6 +1519,7 @@ class AcceptanceFixtureCommandTests(unittest.TestCase):
             shutil.copy2(ROOT / "tests/acceptance_fixtures.py", root / "tests/acceptance_fixtures.py")
             shutil.copy2(ROOT / "scripts/collect_route_evidence.py", root / "scripts/collect_route_evidence.py")
             shutil.copy2(ROOT / "scripts/compose_route_acceptance.py", root / "scripts/compose_route_acceptance.py")
+            shutil.copy2(ROOT / "scripts/spec_cost_pins.py", root / "scripts/spec_cost_pins.py")
             shutil.copy2(ROOT / "scripts/review_ledger.py", root / "scripts/review_ledger.py")
             for name in ("test_review_ledger.py", "test_collect_route_evidence.py"):
                 shutil.copy2(ROOT / "tests" / name, root / "tests" / name)

@@ -48,9 +48,10 @@ STAGE_VALUE_OPTIONS = {
     "source_archive_sha", "source_archive", "checksums", "sbom_sha", "image_digest",
     "runtime_receipt_release", "archive_name", "profile_from", "config_sha", "upstream_commit",
     "model_revision", "model_sha256", "model_bytes", "profile_template_dir", "lane_template",
-    "lifecycle_sha256",
+    "lifecycle_sha256", "spec_cost_table", "spec_cost_capture",
 }
-STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir", "lane_template"}
+STAGE_FILE_OPTIONS = {"source_archive", "checksums", "profile_template_dir", "lane_template",
+                      "spec_cost_table", "spec_cost_capture"}
 
 
 class ReleaseError(ValueError):
@@ -612,7 +613,7 @@ class ReleaseDriver:
                 raise ReleaseError("re-cut runtime requires --stage-input fields: "
                                    + ", ".join(sorted(required - set(supplied))))
             values.pop("archive_name")
-        if "config_sha" in supplied:
+        if "config_sha" in supplied or "spec_cost_table" in supplied:
             values.pop("keep_deployment_profile")
         values.update(supplied)
         values.update(release_tag=runtime_plan["release_tag"], source_commit=runtime_plan["source_commit"])
@@ -654,10 +655,11 @@ class ReleaseDriver:
             if "-qwen4-5090-" in runtime["release_tag"]:
                 previous = read_json(self.plan_path.parent.parent / self.plan["predecessor"] / "manifest.json")
                 old_runtime = previous["runtime_identity"]
+                values = self.stage_values()
                 compare = (old_runtime["public_model_id"] != "q4-ninfer"
+                           or "spec_cost_table" in previous or "spec_cost_table" in values
                            or any(row["id"] == MODEL_CHANGE_PLAN_ID for row in self.plan["decisions"]))
                 if not compare:
-                    values = self.stage_values()
                     if "config_sha" in values and values["config_sha"] != old_runtime.get("configuration_sha256"):
                         template = values.get("lane_template")
                         compare = (uses_qwen4_long_context(old_runtime) or (
@@ -1136,6 +1138,13 @@ def rehearse(root: Path = ROOT, *, keep: Path | None = None, suite: bool = False
             # A release newer than the latest ready one is being cut on this tree. Its own
             # lint and ready checks are the proof here; a synthetic successor would collide.
             print(f"rehearsal: skipped: release {later[-1]} is in progress on this tree", flush=True)
+            return 0
+        if "spec_cost_table" in previous:
+            # There is no host-free successor capture. Replay the retained pin chain instead of
+            # inventing an asset or qualifying a successor with inherited execution receipts.
+            step("retained pinned release", lambda: subprocess.run(
+                [sys.executable, "scripts/verify_release.py", "--release", previous["release"],
+                 "--require-ready", "--check-pins"], cwd=root, check=True))
             return 0
         version = tuple(map(int, previous["release"][1:].split(".")))
         release = f"v{version[0]}.{version[1] + 1}.0"

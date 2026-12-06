@@ -56,6 +56,7 @@ cd -- "$CLONE"
 CLONE_COMMIT=$(git rev-parse HEAD 2>/dev/null || true)
 STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RECORDS=()
+RESTART_PIN=""
 STATUS=running
 CURRENT_POSITION=0; CURRENT_SLUG=; CURRENT_HEADING=; CURRENT_INDEX=0; CURRENT_SHA=; CURRENT_T0=0
 
@@ -64,9 +65,9 @@ record() {  # position slug heading index expected actual status elapsed error [
 }
 
 write_receipt() {
-  python3 - "$ROUTE_RUNNER_SCRIPTS" "$TUNNEL_ATTEMPTS_OVERRIDE" "$RECEIPT" "$MANIFEST" "$CLONE_COMMIT" "$STARTED" "$STATUS" "${RECORDS[@]}" <<'PY'
+  python3 - "$ROUTE_RUNNER_SCRIPTS" "$TUNNEL_ATTEMPTS_OVERRIDE" "$RECEIPT" "$MANIFEST" "$CLONE_COMMIT" "$STARTED" "$STATUS" "$RESTART_PIN" "${RECORDS[@]}" <<'PY'
 import json, sys, datetime, pathlib, platform
-scripts, attempts_override, receipt, manifest_path, commit, started, status, *records = sys.argv[1:]
+scripts, attempts_override, receipt, manifest_path, commit, started, status, pin, *records = sys.argv[1:]
 sys.path.insert(0, scripts)
 from release_io import atomic_write_json
 
@@ -89,6 +90,8 @@ out = {
 }
 if attempts_override:
     out["test_overrides"] = {"ROUTE_TEST_TUNNEL_ATTEMPTS": int(attempts_override)}
+if pin:
+    out["spec_cost_table"] = json.loads(pin)
 atomic_write_json(pathlib.Path(receipt), out)
 PY
 }
@@ -210,6 +213,11 @@ for line in "${STEP_LINES[@]}"; do
     # the runner's stdin: OMP's print mode reads piped stdin to EOF before its first request, and
     # over ssh from a terminal that never closes that EOF never comes.
     eval "$text" </dev/null
+  fi
+  if [[ "$slug" == survives-restart && $(lane) == rtx5090-macos-client && -f "$CLONE/compatibility.json" ]]; then
+    # Keep the documented block byte-identical. Sample the pin before closing its tunnel.
+    RESTART_PIN=$(python3 "$ROUTE_RUNNER_SCRIPTS/runtime_spec_cost.py" check-route "$CLONE" \
+      "http://127.0.0.1:$TUNNEL_PORT/v1/ninfer/status" "$HOME/.omp/agent/ninfer-beta.key")
   fi
   record "$position" "$slug" "$heading" "$index" "$sha" "$actual" passed "$(elapsed)" "" "$substitution"
   write_receipt

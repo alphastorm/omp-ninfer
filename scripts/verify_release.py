@@ -35,6 +35,7 @@ from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from omp_client_environment import uses_per_model_stateful
+import spec_cost_pins as pins
 from release_profiles import (FAMILY_ARTIFACTS, LANE_TEMPLATE, QWEN4_BASE_CONTEXT,
                               QWEN4_LONG_CONTEXT_LOG_SCHEMA, QWEN4_MAX_CONTEXT, context_budget,
                               lane_runtime, stamp_profile, uses_qwen4_long_context)
@@ -380,7 +381,8 @@ def validate_client_components(root: Path, release: str, omp: dict[str, Any],
     errors.extend(f"{label}: {error}" for error in descriptor_errors)
 
 
-def validate_receipt_audit(root: Path, release: str, errors: list[str]) -> None:
+def validate_receipt_audit(root: Path, release: str, errors: list[str],
+                           pin: pins.ReleasePin | None = None) -> None:
     """Check retained staged bytes, not superseded stage/composition digests.
 
     v0.13.x audits recorded pre-replacement snapshots even for replaced files.
@@ -407,6 +409,9 @@ def validate_receipt_audit(root: Path, release: str, errors: list[str]) -> None:
         return
     directory = release_dir if version >= (0, 16, 2) else path.parent
     seen = set()
+    pin_assets = ({root.resolve() / pin.binding["table"]["path"]: pin.digest,
+                   root.resolve() / pin.binding["capture"]["repository_path"]: pin.binding["capture"]["sha256"]}
+                  if pin else {})
     for index, row in enumerate(rows):
         row_label = f"{label}.files[{index}]"
         if not isinstance(row, dict):
@@ -421,6 +426,10 @@ def validate_receipt_audit(root: Path, release: str, errors: list[str]) -> None:
             continue
         require(target not in seen, f"{row_label}.file must not be duplicated", errors)
         seen.add(target)
+        if target in pin_assets:
+            require(row.get("disposition") != "dropped" and row.get("staged_sha256") == pin_assets.pop(target),
+                    f"{row_label} must bind the admitted spec cost asset", errors)
+            continue  # The pin checker already verified the bytes (or classified local table drift).
         if row.get("disposition") == "dropped" or "staged_sha256" not in row:
             continue
         require_sha(row["staged_sha256"], f"{row_label}.staged_sha256", errors)
@@ -428,6 +437,7 @@ def validate_receipt_audit(root: Path, release: str, errors: list[str]) -> None:
         if target.is_file():
             require(sha256_file(target) == row["staged_sha256"],
                     f"{row_label}.staged_sha256 must match staged file bytes ({name})", errors)
+    require(not pin_assets, f"{label} must inventory both spec cost assets", errors)
 
 
 def client_identity_pins(omp: dict[str, Any], compatibility: dict[str, Any]) -> set[str]:
@@ -444,11 +454,12 @@ def client_identity_pins(omp: dict[str, Any], compatibility: dict[str, Any]) -> 
     return {pin for pin in pins if isinstance(pin, str) and pin}
 
 
-def client_pin_locations(directory: Path, pins: set[str]) -> list[str]:
+def client_pin_locations(directory: Path, client_pins: set[str]) -> list[str]:
     locations = []
-    encoded = [(pin, pin.encode("utf-8")) for pin in sorted(pins)]
+    encoded = [(pin, pin.encode("utf-8")) for pin in sorted(client_pins)]
     for path in sorted(directory.rglob("*")):
-        if not path.is_file():
+        # The v4 input has a closed, independently validated schema with no client references.
+        if not path.is_file() or path.relative_to(directory).as_posix() == pins.TABLE_ASSET:
             continue
         relative = path.relative_to(directory)
         for pin, _ in encoded:
@@ -633,6 +644,25 @@ def validate_rtx5090_receipt_identity(manifest: dict[str, Any], receipt: dict[st
     components, runtime = manifest["components"], manifest["runtime_identity"]
     ninfer, model = components["ninfer"], components["model"]
     identity = receipt.get("identity")
+    pin = manifest.get("spec_cost_table")
+    gates = receipt.get("gates")
+    protocol = gates.get("agent_protocol") if isinstance(gates, dict) else None
+    protocol = protocol if isinstance(protocol, dict) else {}
+    if isinstance(pin, dict):
+        try:
+            digest = pin["table"]["sha256"]
+            pins.require_observation(receipt, digest, "primary RTX 5090 qualification start")
+            pins.require_observation(protocol, digest, "primary RTX 5090 qualification restart")
+            require(receipt.get("status") == "passed" and isinstance(identity, dict)
+                    and "config_sha256" in identity
+                    and protocol.get("status") == "passed" and protocol.get("no_resurrection") is True
+                    and receipt.get("hardware_id_sha256") == pin["hardware_id_sha256"],
+                    "pinned RTX 5090 qualification and restart must pass on the bound hardware", errors)
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            errors.append(str(error))
+    else:
+        require("spec_cost_table" not in receipt and "spec_cost_table" not in protocol,
+                "primary RTX 5090 receipt requests an undeclared pin", errors)
     long_context = uses_qwen4_long_context(runtime)
     if long_context:
         from qualify_rtx5090_profile import near_ceiling_prompt_band
@@ -660,7 +690,7 @@ def validate_rtx5090_receipt_identity(manifest: dict[str, Any], receipt: dict[st
         ("binary_sha256", ninfer.get("server_binary_sha256"), "components.ninfer.server_binary_sha256"),
         ("model_artifact_sha256", model.get("artifact_sha256"), "components.model.artifact_sha256"),
     )
-    if long_context:
+    if long_context or isinstance(pin, dict):
         fields += (
             ("patch_stack_sha", ninfer.get("source_commit"), "components.ninfer.source_commit"),
             ("upstream_base_sha", ninfer.get("upstream_commit"), "components.ninfer.upstream_commit"),
@@ -1885,6 +1915,10 @@ def validate_route_provenance(root: Path, release: str, qualification: dict, rou
         if path is None:
             continue
         receipt = load_json(path)
+        try:
+            pins.require_route_restart(receipt, manifest, lane)
+        except ValueError as error:
+            errors.append(str(error))
         require(receipt.get("artifact_type") == "omp_ninfer_documented_route_run"
                 and receipt.get("lane") == lane and receipt.get("status") == "passed",
                 f"{lane} runner receipt must pass for this lane", errors)
@@ -2882,6 +2916,11 @@ def validate_native_route_policy(root: Path, release: str, manifest: dict[str, A
         require(receipt.get("status") == "passed" and receipt.get("release") == release
                 and receipt.get("lane") == variant["id"],
                 f"{label} must pass for this release and lane", errors)
+        structured = receipt.get("observations", {}).get("structured_client", {})
+        try:
+            pins.require_observation(structured, None, label)
+        except (TypeError, ValueError) as error:
+            errors.append(str(error))
         if (product_version(release) or (0, 0, 0)) >= (0, 18, 0):
             candidate = frozen_product_candidate(root, release, qualification, errors)
             omp = manifest["components"]["omp"]
@@ -2893,8 +2932,7 @@ def validate_native_route_policy(root: Path, release: str, manifest: dict[str, A
             require(candidate is not None and source.get("candidate_commit") == candidate,
                     f"{label} source.candidate_commit must match the frozen product subject", errors)
             validate_observed_native_client(install.get("client"), omp, f"{label} nested install", errors)
-            require(receipt.get("observations", {}).get("structured_client", {}).get("omp_version")
-                    == f"omp/{omp.get('distribution_version')}",
+            require(structured.get("omp_version") == f"omp/{omp.get('distribution_version')}",
                     f"{label} structured_client.omp_version must match the observed stock client", errors)
             validate_native_installed_record(receipt.get("installed"), variant, label, errors)
             validate_native_installed_record(install.get("installed"), variant,
@@ -2959,6 +2997,8 @@ def requires_model_change(manifest: dict, previous: dict | None) -> bool:
 
     if "-qwen4-5090-" not in str(manifest["components"]["ninfer"].get("release_tag")):
         return False
+    if "spec_cost_table" in manifest or "spec_cost_table" in (previous or {}):
+        return True
     if previous is None or model_identity(manifest) != model_identity(previous):
         return True
     current, old = manifest["runtime_identity"], previous["runtime_identity"]
@@ -2986,7 +3026,8 @@ def bound_model_change(root: Path, release: str, qualification: dict,
 
 
 def check_model_change(root: Path, manifest: dict, previous: dict, product_plan: dict,
-                       proof: dict[str, bytes], read: Callable[[Path], bytes] = Path.read_bytes) -> None:
+                       proof: dict[str, bytes], read: Callable[[Path], bytes] = Path.read_bytes, *,
+                       candidate_pin: pins.ReleasePin | None = None) -> None:
     """Match the producer's public card and seal to independent release authorities."""
     from model_change_qualification import (EXECUTOR, IDS, JOBS, ROLES, RULE, SCORERS, SUBSET, check,
                                              comparison_subjects_differ, quality)
@@ -3000,7 +3041,7 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
     def hashes(value: dict, keys) -> bool:
         return value.keys() == keys and all(map(is_sha, value.values()))
 
-    def subject(document: dict) -> dict:
+    def subject(document: dict, pin: pins.ReleasePin | None) -> dict:
         engine, model = (document["components"][kind] for kind in ("ninfer", "model"))
         runtime = document["runtime_identity"]
         profile = (root / "releases" / document["release"] / "profiles"
@@ -3008,10 +3049,16 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
         check(profile.resolve().is_relative_to(root.resolve()), "deployment profile escapes the repository")
         check(engine["oci_reference"].endswith("@" + engine["oci_manifest_digest"]),
               "measured image must be the digest-pinned release image")
+        if pin:
+            projected = json.loads(read(profile))
+            check(projected["server"].get("spec_cost_table") == pin.binding["table"]
+                  and configuration_identity(projected) == runtime["configuration_sha256"],
+                  "pinned comparison profile must launch its exact release asset")
         return {"model_id": runtime["public_model_id"], "model_artifact_sha256": model["artifact_sha256"],
                 "source_commit": engine["source_commit"], "binary_sha256": engine["server_binary_sha256"],
                 "config_sha256": runtime["configuration_sha256"], "image_reference": engine["oci_reference"],
-                "profile_sha256": hashlib.sha256(read(profile)).hexdigest()}
+                "profile_sha256": hashlib.sha256(read(profile)).hexdigest(),
+                **pins.subject_pin(pin.binding if pin else None)}
 
     plan, custody, card = (json.loads(proof[role]) for role in MODEL_CHANGE_FILES)
     check(isinstance(card, dict) and card.get("artifact_type") == "omp_ninfer_model_change_card"
@@ -3030,14 +3077,21 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
           and plan["predecessor_manifest_sha256"] == hashlib.sha256(
               read(root / "releases" / predecessor / "manifest.json")).hexdigest(),
           "RTX 5090 model-change comparison plan differs from the release or ready predecessor")
-    subjects = {"incumbent": subject(previous), "candidate": subject(manifest)}
+    prior_pin = pins.release_pin(root, previous, read)
+    current_pin = candidate_pin or pins.release_pin(root, manifest, read)
+    for pin in (prior_pin, current_pin):
+        check(pin is None or pin.binding["hardware_id_sha256"] == plan["hardware_id_sha256"],
+              "spec cost capture independently bound GPU differs from frozen comparison custody")
+    subjects = {"incumbent": subject(previous, prior_pin), "candidate": subject(manifest, current_pin)}
     check(plan["subjects"] == card["subjects"] == subjects
           and comparison_subjects_differ(subjects["incumbent"], subjects["candidate"]),
           "RTX 5090 model-change model, image, binary or deployment profile differs from the release")
+    tools = {"model_change_qualification.py", "quality_screen.py", "redaction_screen.py", "speed_gate.py"}
+    if prior_pin or current_pin:
+        tools.add("spec_cost_pins.py")
     check(all(is_sha(plan[key]) for key in ("founder_decision_sha256", "hardware_id_sha256", "screen_inputs_sha256"))
           and hashes(plan["prompts_sha256"], IDS.keys()) and hashes(plan["scorers_sha256"], SCORERS)
-          and hashes(plan["tools_sha256"], {"model_change_qualification.py", "quality_screen.py",
-                                           "redaction_screen.py", "speed_gate.py"}),
+          and hashes(plan["tools_sha256"], tools),
           "RTX 5090 model-change comparison plan lacks the frozen decision, inputs or tooling")
     check(all(card[key] == expected for key, expected in identities.items())
           and all(card[key] == plan[key] for key in ("founder_decision_sha256", "hardware_id_sha256",
@@ -3049,8 +3103,10 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
     check(captures.keys() == {job for job, _, _ in JOBS}, "RTX 5090 model-change requires all eight captures")
     custody_captures = {}
     memberships = {kind: quality.prompt_membership(ids) for kind, ids in IDS.items()}
-    for job, _, kind in JOBS:
+    for job, arm, kind in JOBS:
         capture = captures[job]
+        pin = prior_pin if arm == "A" else current_pin
+        pins.require_observation(capture, pin.digest if pin else None, job)
         edges = {key: capture[key] for key in capture_hashes}
         check(hashes(edges, capture_hashes)
               and hashes(capture["files_sha256"], {"responses.jsonl", "scores.json", "manifest.json"})
@@ -3083,6 +3139,9 @@ def check_model_change(root: Path, manifest: dict, previous: dict, product_plan:
           and seal.get("scorers_sha256") == plan["scorers_sha256"]
           and hashes(seal.get("outputs_sha256", {}), set(SUBSET) | set(ROLES)),
           "RTX 5090 model-change requires a candidate seal matching the measured release")
+    pins.require_observation(seal, current_pin.digest if current_pin else None, "candidate seal")
+    check({key: seal[key] for key in pins.PIN_FIELDS & seal.keys()} ==
+          pins.subject_pin(current_pin.binding if current_pin else None), "candidate seal pin differs from release")
     for kind in ("screen", "determinism"):
         expected = {**captures[f"B_{kind}"], "passed": True, "complete": True, "errors": 0,
                     "reasoning": EXECUTOR["reasoning_level"], "temperature": EXECUTOR["sampling"]["temperature"],
@@ -3801,6 +3860,8 @@ def configuration_identity(profile: dict[str, Any]) -> str:
         "checkpoint_seccomp_sha256": server.get("checkpoint_seccomp_sha256"),
         "restart_policy": server.get("restart_policy"),
     }
+    if isinstance(table := server.get("spec_cost_table"), dict):
+        canonical["spec_cost_table"] = {"sha256": table.get("sha256"), "mount_target": pins.MOUNT_TARGET}
     encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -4270,11 +4331,20 @@ def validate(
     warnings: list[str] | None = None,
     lint_ready: bool = False,
     lint_metadata: dict[str, Any] | None = None,
+    _production_pin_install: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     selected_release = resolve_product_release(root, product_release)
     manifest_path = root / "releases" / selected_release / "manifest.json"
     manifest = load_json(manifest_path)
     errors: list[str] = []
+    pin = None
+    try:
+        production = _production_pin_install and require_installable and manifest.get("status") == "ready"
+        pin = pins.release_pin(root, manifest, production_install=production)
+        if _production_pin_install and not (production and pin):
+            errors.append("production pin posture requires a ready release with a requested pin")
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as error:
+        errors.append(f"spec cost table admission: {error}")
     # A clone whose checkout rewrote line endings (Git for Windows installs with
     # core.autocrlf=true) fails every hash in the chain at once; name that cause first, as one
     # actionable error, instead of leaving a reader with a page of mismatches (EXP-032). The
@@ -4348,6 +4418,9 @@ def validate(
 
     profile = load_json(profile_path) if profile_path.is_file() else {}
     qualification = load_json(qualification_path) if qualification_path.is_file() else {}
+    require(("spec_cost_table" in qualification) == ("spec_cost_table" in manifest)
+            and qualification.get("spec_cost_table") == manifest.get("spec_cost_table"),
+            "qualification and manifest must bind the same spec cost table and capture", errors)
     # Published path-only gate annotations predate mandatory paired bindings.
     validate_repository_bindings(root, qualification, errors,
                                  require_hashes=(product_version(release) or (0, 0, 0)) >= (0, 15, 1))
@@ -4362,6 +4435,8 @@ def validate(
     runtime = manifest.get("runtime_identity", {})
     manifest_qualification = manifest.get("qualification", {})
     family = "qwen4" if "-qwen4-5090-" in str(ninfer.get("release_tag")) else "qwen38"
+    require("spec_cost_table" not in manifest or family == "qwen4",
+            "only the Qwen4 RTX 5090 lane supports release pins", errors)
     validate_model_component(model, "components.model", errors, family=family)
     if not isinstance(model, dict):
         model = {}
@@ -4385,6 +4460,11 @@ def validate(
             require(isinstance(template_edge, dict)
                     and template_edge.get("repository_path") == f"releases/{selected_release}/{LANE_TEMPLATE}",
                     "RTX 5090 template must have a release-local qualification binding", errors)
+            if pin:
+                require(isinstance(template_edge, dict)
+                        and template_edge.get("sha256") == pin.binding["lane_template_sha256"]
+                        and lane.get("status_schema_version") == 2,
+                        "spec cost capture must bind the independently verified base template", errors)
         else:
             errors.append("Qwen4 requires a release-local RTX 5090 template")
         require(not components.get("ninfer_variants") or "native_model" in components,
@@ -4401,7 +4481,7 @@ def validate(
                         raise ValueError("RTX 5090 model-change requires a ready predecessor")
                     proof = bound_model_change(root, selected_release, qualification)
                     plan = load_json(manifest_path.parent / "plan.json")
-                    check_model_change(root, manifest, previous, plan, proof)
+                    check_model_change(root, manifest, previous, plan, proof, candidate_pin=pin)
                 except (ContractError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
                     errors.append(f"RTX 5090 model-change admission: {error}")
     if "native_model" in components:
@@ -4431,6 +4511,13 @@ def validate(
                               runtime.get("deployment_profile"), errors, upstream_omp,
                               per_model_stateful=per_model_stateful, lane=lane)
     profiles: list[tuple[str, dict[str, Any]]] = [("profile", profile)]
+    if pin:
+        snapshots = [load_json(path) for path in (manifest_path.parent / "profiles").glob("*.json")]
+        require(sorted(row.get("installation_mode", "") for row in snapshots)
+                == ["manual-ssh-tunnel", "native-windows-docker-local"]
+                and all(row.get("server", {}).get("spec_cost_table") == pin.binding["table"]
+                        and configuration_identity(row) == runtime["configuration_sha256"] for row in snapshots),
+                "both release-local route snapshots must launch the same spec cost table and configuration", errors)
 
     profiles_dir = manifest_path.parent / "profiles" if draft_posture else root / "profiles"
     if profiles_dir.is_dir():
@@ -4471,6 +4558,19 @@ def validate(
         errors.append(f"compatibility.json: {error}")
 
     validate_client_components(root, selected_release, omp, compatibility, errors)
+    if pin and status == "ready":
+        for row in compatibility.get("profiles", []):
+            reference = row.get("acceptance_receipt") or {}
+            filename = reference.get("url", "").rsplit("/", 1)[-1]
+            path = manifest_path.parent / "acceptance" / filename
+            try:
+                digest = pins.runtime_table_digest(manifest, row["runtime"], container_only=True)
+                require(path.is_file() and sha256_file(path) == reference.get("sha256"),
+                        f"{row['id']}: pinned platform acceptance must bind its retained receipt", errors)
+                if path.is_file():
+                    pins.require_observation(load_json(path).get("live_acceptance", {}), digest, row["id"])
+            except (ContractError, OSError, ValueError, TypeError, KeyError) as error:
+                errors.append(f"{row['id']}: {error}")
     if runtime_shape:
         expected = {key: value for key, value in runtime_shape.items()
                     if key not in ("public_model_id", "require_origin_auth")}
@@ -4481,12 +4581,23 @@ def validate(
             require(all(values.get(key) == value for key, value in expected.items())
                     and values.get("session_checkpoints", {}).get("require_origin_auth") is True,
                     f"compatibility {row['id']} must match the release-local RTX 5090 tuning and schemas", errors)
-    validate_receipt_audit(root, selected_release, errors)
+    validate_receipt_audit(root, selected_release, errors, pin)
 
     # Root archives bind their platform distribution, not the manifest's primary Windows asset.
     # Historical fork archives still bind the primary component; package-only cask clients pin no archive.
     archive_keys = ("component_release_tag", "asset_url", "asset_sha256", "binary_sha256")
     for label, candidate in profiles:
+        server = candidate.get("server", {})
+        require(("spec_cost_table" in server) == (pin is not None)
+                and server.get("spec_cost_table") == (pin.binding["table"] if pin else None),
+                f"{label}: must select exactly the release's spec cost table in strict posture", errors)
+        require(not any(isinstance(arg, str) and arg.split("=", 1)[0] in pins.TABLE_FLAGS
+                        for arg in server.get("arguments", [])),
+                f"{label}: tuning cannot override lifecycle-owned spec cost table options", errors)
+        if pin:
+            require(server.get("checkpoint_mount_target") == pins.CHECKPOINT_MOUNT
+                    and server.get("checkpoint_seccomp_sha256") == pins.CHECKPOINT_SECCOMP_SHA256,
+                    f"{label}: pinned route must retain the lifecycle checkpoint shape", errors)
         client = candidate.get("client")
         platform = {"manual-ssh-tunnel": "darwin-arm64",
                     "native-windows-docker-local": "windows-x64"}.get(
@@ -4947,7 +5058,7 @@ def validate(
         require(status in {"candidate", "ready"},
                 "release manifest is not installable", errors)
 
-    if uses_qwen4_long_context(runtime) or (ga_release(release) and
+    if "spec_cost_table" in manifest or uses_qwen4_long_context(runtime) or (ga_release(release) and
             (status in {"candidate", "ready"} or require_installable or require_ready)):
         validate_launch_identity(manifest, profiles, manifest_path.parent / "qualification" / "rtx5090.json", errors)
     if status in {"candidate", "ready"} or require_installable or require_ready:

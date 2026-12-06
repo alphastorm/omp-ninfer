@@ -21,6 +21,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import types
 import unittest
@@ -29,6 +30,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import documented_route  # noqa: E402
+from history import require_commits  # noqa: E402
 from test_stock_client_harness import interrupted_writes  # noqa: E402
 
 
@@ -290,6 +292,206 @@ if($ModelId){$parameters.ModelId=$ModelId}
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("requires -ModelId", result.stdout + result.stderr)
                 self.assertNotIn("omp-client-probe.py", result.stdout)
+
+
+class HistoricalPinAcceptanceTests(unittest.TestCase):
+    """The operator's copied scripts drive an independently selected, pre-pin release."""
+
+    RELEASE = "v0.21.0"
+    CANDIDATE = "6aa833ce646029d76494670fc2a44ebf4db92473"
+
+    def setUp(self):
+        require_commits(self.CANDIDATE)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.clone = self.root / "candidate"
+        manifest = f"releases/{self.RELEASE}/manifest.json"
+        archive = subprocess.check_output(["git", "archive", self.CANDIDATE, "compatibility.json", "scripts",
+            manifest, *(f"releases/{self.RELEASE}/profiles/{gpu}/server-config.json" for gpu in ("rtx3090", "rtx4090"))],
+            cwd=ROOT)
+        with tarfile.open(fileobj=io.BytesIO(archive)) as snapshot:
+            snapshot.extractall(self.clone, filter="data")
+        self.manifest = self.clone / manifest
+        self.release = json.loads(self.manifest.read_bytes())
+        self.assertNotIn("spec_cost_table", self.release)
+        self.pin_script = self.clone / "scripts/runtime_spec_cost.py"
+        self.assertFalse(self.pin_script.exists())
+        self.assertFalse((self.clone / "scripts/spec_cost_pins.py").exists())
+
+    def copied(self, name):
+        script = self.root / (name + ".py")
+        shutil.copyfile(ROOT / "scripts/hosts" / script.name, script)
+        return load("historical_" + name, script)
+
+    def request_pin(self, *, install_helpers=False):
+        write_json(self.manifest, {**self.release, "spec_cost_table": {"table": {"sha256": "f" * 64}}})
+        if install_helpers:
+            for name in ("spec_cost_pins.py", "release_profiles.py"):
+                shutil.copyfile(ROOT / "scripts" / name, self.clone / "scripts" / name)
+
+    @contextlib.contextmanager
+    def live_probe(self, runtime, model, profile, *, expected_runtime=False, endpoint="http://127.0.0.1:18089/v1"):
+        probe = self.copied("omp-client-probe")
+        output, key = self.root / ("structured-" + runtime["configuration_sha256"][:12]), self.root / "key"
+        key.write_text("fixture-key\n", encoding="utf-8")
+        status = {"artifact_type": "ninfer_server_status", "schema_version": runtime.get("status_schema_version", 2),
+                  "status": "ok", "identity": {"source_dirty": False, "binary_sha256": runtime["server_binary_sha256"],
+                  "model_artifact_sha256": runtime["model_sha256"], "config_sha256": runtime["configuration_sha256"]}}
+        if "configuration" in runtime:
+            status["runtime"] = {"max_context": runtime["configuration"]["max_context"]}
+            status["scheduler"] = {"max_concurrency": runtime["configuration"]["concurrency"]}
+        expected = self.root / "expected-runtime.json"
+        if expected_runtime:
+            write_json(expected, runtime)
+        version = self.release["components"]["omp"]["distribution_version"]
+
+        def launch(argv, *_):
+            if argv[0] == sys.executable:
+                output = json.dumps(argv[3:])
+            elif "--version" in argv:
+                output = "omp/" + version
+            elif "--help" in argv:
+                output = "--mode --session-dir"
+            else:
+                tool = "--tools" in argv
+                text = probe.MARKER if tool else probe.NONCE if "--continue" in argv else "OK"
+                content = [{"type": "text", "text": text}]
+                messages = []
+                if tool:
+                    content.insert(0, {"type": "toolCall", "id": "read-1", "name": "read"})
+                    messages.append({"role": "toolResult", "toolCallId": "read-1", "toolName": "read",
+                                     "isError": False, "content": [{"type": "text", "text": text}]})
+                messages.append({"role": "assistant", "provider": "ninfer-beta", "model": model, "content": content})
+                output = "\n".join(json.dumps(event) for event in (
+                    *({"type": "message_end", "message": message} for message in messages),
+                    {"type": "agent_end", "messages": messages}))
+            return subprocess.CompletedProcess(argv, 0, output, "")
+
+        def fetch(request, **kwargs):
+            self.assertEqual(request.get_header("Authorization"), "Bearer fixture-key")
+            self.assertEqual(request.full_url, endpoint + "/ninfer/status")
+            return io.BytesIO(json.dumps(status).encode())
+
+        def drive(phase):
+            argv = [probe.__file__, "--release", self.RELEASE, "--candidate", self.CANDIDATE,
+                    "--output", str(output), "--binary", "fixture-omp", "--clone", str(self.clone),
+                    "--platform", "windows-x64" if profile == "windows-docker-local" else "darwin-arm64",
+                    "--profile", profile, "--phase", phase, "--provider", "ninfer-beta",
+                    "--model", "ninfer-beta/" + model, "--key-file", str(key), "--endpoint", endpoint]
+            if expected_runtime:
+                argv.extend(("--expected-runtime", str(expected)))
+            with mock.patch.object(sys, "argv", argv):
+                probe.main()
+
+        # Prevent the runner's own source tree or module cache satisfying a candidate import.
+        import_path = [entry for entry in sys.path if not Path(entry).resolve().is_relative_to(ROOT)]
+        with mock.patch.object(sys, "path", import_path), mock.patch.dict(sys.modules), \
+                mock.patch.object(probe, "launch", side_effect=launch), \
+                mock.patch.object(probe.urllib.request, "urlopen", side_effect=fetch) as requests, \
+                mock.patch("builtins.print"):
+            for name in ("omp_client_environment", "spec_cost_pins", "release_profiles"):
+                sys.modules.pop(name, None)
+            drive("preflight")
+            yield drive, output / "receipt.json", status, requests
+
+    def test_copied_probe_accepts_prepin_live_without_pin_helpers(self):
+        compat = json.loads((self.clone / "compatibility.json").read_bytes())
+        runtime = next(p["runtime"] for p in compat["profiles"] if p["id"] == "darwin-remote-ssh")
+        with self.live_probe(runtime, self.release["runtime_identity"]["public_model_id"],
+                             "darwin-remote-ssh") as (drive, receipt_path, status, requests):
+            drive("live")
+            receipt = json.loads(receipt_path.read_bytes())
+            self.assertEqual(receipt["status"], "live-passed-awaiting-outage")
+            self.assertTrue(receipt["live_acceptance"]["continuation_exact_nonce"])
+            self.assertNotIn("spec_cost_table", receipt["live_acceptance"])
+            status["speculative"] = {"state": "degraded", "on_refusal": "adaptive", "costs_pinned": False,
+                                     "refusal_reason": "table_unavailable", "expected_sha256": "f" * 64,
+                                     "loaded_sha256": None, "calibrated": False}
+            with self.assertRaisesRegex(ValueError, "unsolicited spec cost table"):
+                drive("live")
+            self.request_pin()
+            requests.reset_mock()
+            with self.assertRaisesRegex(ValueError, "requests a spec cost table.*scripts/spec_cost_pins.py"):
+                drive("live")
+            requests.assert_not_called()
+
+    def test_pinned_product_does_not_require_a_pin_from_carried_native_status(self):
+        # Keep both published native tuples and their status unchanged; pin only the product container.
+        self.request_pin(install_helpers=True)
+        for variant in self.release["components"]["ninfer_variants"]:
+            gpu = variant["id"].split("-")[0]
+            config = json.loads((self.manifest.parent / "profiles" / gpu / "server-config.json").read_bytes())
+            expected = {field: variant[field] for field in (
+                "server_binary_sha256", "configuration_sha256", "source_commit", "package_sha256")}
+            expected["model_sha256"] = variant["model_artifact_sha256"]
+            expected["configuration"] = {"max_context": config["engine"]["max_context"],
+                                         "concurrency": config["engine"]["max_concurrency"]}
+            with self.subTest(gpu=gpu), self.live_probe(
+                    expected, config["model_id"], "windows-docker-local", expected_runtime=True,
+                    endpoint="http://127.0.0.1:18082/v1") as (drive, receipt_path, status, _):
+                drive("live")
+                receipt = json.loads(receipt_path.read_bytes())
+                self.assertEqual(receipt["status"], "live-passed-awaiting-outage")
+                self.assertTrue(receipt["live_acceptance"]["continuation_exact_nonce"])
+                self.assertNotIn("spec_cost_table", receipt["live_acceptance"])
+                status["speculative"] = {"state": "loaded", "costs_pinned": True, "on_refusal": "error",
+                                         "expected_sha256": "f" * 64, "loaded_sha256": "f" * 64,
+                                         "refusal_reason": None, "calibrated": False}
+                with self.assertRaisesRegex(ValueError, "unsolicited spec cost table outcome"):
+                    drive("live")
+
+    def test_pinned_container_requires_a_strict_observation_with_or_without_override(self):
+        self.request_pin(install_helpers=True)
+        compat = json.loads((self.clone / "compatibility.json").read_bytes())
+        runtime = next(p["runtime"] for p in compat["profiles"] if p["id"] == "windows-docker-local")
+        digest = "f" * 64
+        loaded = {"state": "loaded", "costs_pinned": True, "on_refusal": "error",
+                  "expected_sha256": digest, "loaded_sha256": digest, "refusal_reason": None}
+        for override in (False, True):
+            with self.subTest(override=override), self.live_probe(
+                    runtime, self.release["runtime_identity"]["public_model_id"], "windows-docker-local",
+                    expected_runtime=override) as (drive, receipt_path, status, _):
+                with self.assertRaisesRegex(ValueError, "omitted spec cost table outcome"):
+                    drive("live")
+                status["speculative"] = {**loaded, "loaded_sha256": "0" * 64, "calibrated": False}
+                with self.assertRaisesRegex(ValueError, "did not satisfy error startup"):
+                    drive("live")
+                status["speculative"]["loaded_sha256"] = digest
+                drive("live")
+                self.assertEqual(json.loads(receipt_path.read_bytes())["live_acceptance"]["spec_cost_table"], loaded)
+
+    @unittest.skipIf(os.name == "nt", "the WSL host script requires POSIX fcntl")
+    def test_copied_host_restarts_prepin_candidate_without_pin_helper(self):
+        host = self.copied("accept-rtx5090-host")
+        (self.root / "baseline.json").write_text("{}", encoding="utf-8")
+        start = ["docker", "start", "omp-ninfer-beta"]
+        run = subprocess.run
+
+        def command(argv, **kwargs):
+            if argv == start:
+                return subprocess.CompletedProcess(argv, 0, "", "")
+            if argv[:2] == [sys.executable, str(self.pin_script)]:
+                return run(argv, **kwargs)  # Let Python report the missing candidate script.
+            self.fail(f"unexpected host command: {argv}")
+
+        def healthy(*args, **kwargs):
+            response = io.BytesIO(b'{"status":"ok"}')
+            response.status = 200
+            return response
+
+        argv = [host.__file__, "--action", "beta-start", "--workspace", str(self.root),
+                "--release", self.RELEASE, "--candidate", self.CANDIDATE, "--windows-workspace", WINDOWS,
+                "--production-image", "fixture-image", "--window-dir", "/fixture/window"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.dict(os.environ), \
+                mock.patch.object(host.Path, "home", return_value=self.root / "home"), \
+                mock.patch.object(host.subprocess, "run", side_effect=command) as invoked, \
+                mock.patch.object(host.urllib.request, "urlopen", side_effect=healthy), mock.patch("builtins.print"):
+            host.main()
+            self.assertEqual([call.args[0] for call in invoked.call_args_list], [start])
+            invoked.reset_mock()
+            self.request_pin()
+            with self.assertRaisesRegex(ValueError, "requests a spec cost table.*scripts/runtime_spec_cost.py"):
+                host.main()
+            invoked.assert_not_called()
 
 
 class SummaryModelTests(unittest.TestCase):

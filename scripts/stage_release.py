@@ -69,6 +69,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render_compatibility import OMP_PROFILE_PLATFORMS
+import spec_cost_pins as pins
 from release_profiles import (LANE_TEMPLATE, QWEN4_LONG_CONTEXT_LOG_SCHEMA, apply_lane_template,
                               lane_runtime, stamp_profile)
 from rebind_release import save as save_profile
@@ -274,7 +275,18 @@ def main() -> int:
     parser.add_argument("--lane-template", type=Path,
                         help="shared RTX 5090 model, tuning, client and memory contract")
     parser.add_argument("--lifecycle-sha256", help="SHA-256 of tools/lifecycle/ninfer_container.py at --source-commit")
+    parser.add_argument("--spec-cost-table", type=Path, help="raw bytes captured from the selected RTX 5090 profile")
+    parser.add_argument("--spec-cost-capture", type=Path, help="public capture receipt for --spec-cost-table")
+    parser.add_argument("--render-pin-profiles", type=Path,
+                        help="render a private premeasurement pin tree, without staging a draft")
     args = parser.parse_args()
+    pinned = args.spec_cost_table is not None
+    if pinned != (args.spec_cost_capture is not None):
+        parser.error("--spec-cost-table and --spec-cost-capture are required together")
+    if pinned and not args.lane_template:
+        parser.error("a spec cost capture requires an explicit pre-pin --lane-template")
+    if args.render_pin_profiles and (not pinned or args.lane_receipt or args.prepared_draft):
+        parser.error("--render-pin-profiles requires a pin before qualification and does not stage a draft")
     if args.require_clean_client and args.omp_component is None:
         parser.error("--require-clean-client requires --omp-component")
     omp_descriptor = None
@@ -295,7 +307,7 @@ def main() -> int:
     if args.keep_deployment_profile:
         if args.config_sha is not None:
             parser.error("--config-sha changes the deployment profile; drop --keep-deployment-profile")
-    elif args.config_sha is None or len(args.config_sha) != 64:
+    elif not (pins.is_sha(args.config_sha) or pinned and args.config_sha is None):
         parser.error("--config-sha must be a 64-hex sha256 (or pass --keep-deployment-profile)")
     if args.upstream_commit is not None and len(args.upstream_commit) != 40:
         parser.error("--upstream-commit must be a full 40-hex commit")
@@ -305,7 +317,7 @@ def main() -> int:
     if not src_dir.is_dir():
         parser.error(f"missing source release tree: {src_dir}")
     prepared: dict[str, bytes] = {}
-    if dst_dir.exists():
+    if dst_dir.exists() and not args.render_pin_profiles:
         allowed = {"NINFER_RELEASE_NOTES.md", "qualification.json",
                    "compatibility.json", "COMPATIBILITY.md"}
         if (not args.prepared_draft or not dst_dir.is_dir()
@@ -356,7 +368,7 @@ def main() -> int:
         if args.lane_template and not re.fullmatch(r"[0-9a-f]{64}", args.lifecycle_sha256 or ""):
             parser.error("--lane-template requires --lifecycle-sha256 at the runtime source")
         if (args.lane_template and lane["request_log_schema_version"] == QWEN4_LONG_CONTEXT_LOG_SCHEMA
-                and args.lane_receipt is None):
+                and args.lane_receipt is None and not args.render_pin_profiles):
             parser.error("a long-context --lane-template requires its own --lane-receipt")
     if args.lifecycle_sha256 and not args.lane_template:
         parser.error("--lifecycle-sha256 requires --lane-template")
@@ -366,6 +378,8 @@ def main() -> int:
     )
     download = f"https://github.com/alphastorm/ninfer/releases/download/{args.release_tag}"
     source_manifest = load(src_dir / "manifest.json")
+    if (pinned or "spec_cost_table" in source_manifest) and not args.render_pin_profiles and not args.lane_receipt:
+        parser.error("staging or removing a spec cost pin requires a fresh --lane-receipt")
     source_archive_url = (
         f"https://github.com/alphastorm/ninfer/releases/download/"
         f"{args.source_tag}/runtime-source-{args.source_commit[:8]}.tar.gz"
@@ -418,19 +432,19 @@ def main() -> int:
             variant_id, separator, pin = value.partition("=")
             if not separator or variant_id not in NINFER_VARIANT_IDS or not pin:
                 parser.error(f"--{field.replace('_', '-')} must be VARIANT=VALUE for a native variant")
-            pins = dependency_pins.setdefault(variant_id, {})
-            if field in pins:
+            sbom_pins = dependency_pins.setdefault(variant_id, {})
+            if field in sbom_pins:
                 parser.error(f"duplicate --{field.replace('_', '-')} for {variant_id}")
-            pins[field] = pin
+            sbom_pins[field] = pin
     source_variants = {item["id"]: item for item in source_manifest["components"].get("ninfer_variants", [])}
-    for variant_id, pins in dependency_pins.items():
+    for variant_id, sbom_pins in dependency_pins.items():
         if variant_id not in source_variants:
             parser.error(f"dependency SBOM variant is absent from source release: {variant_id}")
         pin_errors: list[str] = []
         # Validate only the supplied pair: an inherited half must not complete an override.
         validate_dependency_sbom(
             {"release_tag": source_variants[variant_id]["release_tag"],
-             "package_name": source_variants[variant_id].get("package_name"), **pins},
+             "package_name": source_variants[variant_id].get("package_name"), **sbom_pins},
             f"components.ninfer_variants.{variant_id}", pin_errors)
         if pin_errors:
             parser.error("; ".join(pin_errors))
@@ -498,16 +512,81 @@ def main() -> int:
     staged_profiles = profile_templates or {
         path.name: load(path) for path in sorted((src_dir / "profiles").glob("*.json"))}
     profile_manifest = {
+        "release": args.release,
+        "product": {"profile": source_manifest["product"]["profile"]},
         "components": {
             "model": model,
             "ninfer": {"server_binary_sha256": args.binary_sha, "source_commit": args.source_commit,
-                       "upstream_commit": args.upstream_commit or source_runtime["upstream_commit"]},
+                       "upstream_commit": args.upstream_commit or source_runtime["upstream_commit"],
+                       "oci_reference": pins.REFERENCE + args.image_digest, "oci_manifest_digest": args.image_digest},
             "omp": omp_descriptor["omp"] if omp_descriptor else source_manifest["components"]["omp"],
         },
         "runtime_identity": {"deployment_profile": profile_to, "configuration_sha256": config_sha,
                              **(lane_runtime(lane) if lane is not None else {})},
     }
-    if request_log_schema == QWEN4_LONG_CONTEXT_LOG_SCHEMA:
+    if pinned:
+        try:
+            table_bytes = pins.bounded_bytes(args.spec_cost_table)
+            capture_bytes = pins.bounded_bytes(args.spec_cost_capture)
+            profile_manifest["spec_cost_table"] = pins.pin_binding(profile_manifest, lane_bytes, table_bytes, capture_bytes)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.error(str(error))
+    clients = {row["id"]: row["client_distribution"]
+               for row in load(src_dir / "compatibility.json")["profiles"]}
+    if omp_descriptor:
+        clients = {key: omp_descriptor["platforms"][platform]
+                   for key, platform in OMP_PROFILE_PLATFORMS.items()}
+    checkpoint_host = checkpoint_host_directory(args.release)
+    for profile in staged_profiles.values():
+        if lane is not None:
+            apply_lane_template(profile, lane, profile_to)
+        if pinned:
+            profile["server"]["spec_cost_table"] = profile_manifest["spec_cost_table"]["table"]
+        else:
+            profile["server"].pop("spec_cost_table", None)
+        if profile["server"].get("status_schema_version") == 2:
+            profile["server"]["checkpoint_host_directory"] = checkpoint_host
+        stamp_profile(profile, args.release, profile_manifest, clients)
+    if pinned and config_sha is None:
+        config_sha = configuration_identity(next(iter(staged_profiles.values())))
+        profile_manifest["runtime_identity"]["configuration_sha256"] = config_sha
+        for profile in staged_profiles.values():
+            stamp_profile(profile, args.release, profile_manifest, clients)
+    for name, profile in staged_profiles.items():
+        if configuration_identity(profile) != config_sha:
+            parser.error(f"profile snapshot {name} cannot represent --config-sha; "
+                         "supply matching shapes with --profile-template-dir")
+        if pinned and (profile["server"].get("checkpoint_mount_target") != pins.CHECKPOINT_MOUNT
+                       or profile["server"].get("checkpoint_seccomp_sha256") != pins.CHECKPOINT_SECCOMP_SHA256):
+            parser.error(f"profile snapshot {name} does not retain the pinned lifecycle checkpoint shape")
+
+    def write_profiles(directory: Path) -> None:
+        for name, profile in staged_profiles.items():
+            output = directory / "profiles" / name
+            output.parent.mkdir(exist_ok=True)
+            save_profile(output, profile)
+
+    def write_pin(directory: Path) -> None:
+        (directory / pins.PIN_DIRECTORY).mkdir()
+        (directory / pins.TABLE_ASSET).write_bytes(table_bytes)
+        (directory / pins.CAPTURE_ASSET).write_bytes(capture_bytes)
+
+    if args.render_pin_profiles:
+        args.render_pin_profiles.mkdir(mode=0o700)
+        output = args.render_pin_profiles / "releases" / args.release
+        output.mkdir(parents=True)
+        write_pin(output)
+        write_profiles(output)
+        (output / LANE_TEMPLATE).write_bytes(lane_bytes)
+        dump(output / "manifest.json", profile_manifest)
+        print(json.dumps({"configuration_sha256": config_sha,
+                          "hardware_id_sha256": profile_manifest["spec_cost_table"]["hardware_id_sha256"],
+                          **pins.subject_pin(profile_manifest["spec_cost_table"]),
+                          "profiles_sha256": {name: sha256_file(output / "profiles" / name)
+                                              for name in staged_profiles}}, sort_keys=True))
+        return 0
+
+    if pinned or request_log_schema == QWEN4_LONG_CONTEXT_LOG_SCHEMA:
         try:
             receipt = load_json(args.lane_receipt or src_dir / "qualification" / "rtx5090.json")
         except ContractError as error:
@@ -516,23 +595,14 @@ def main() -> int:
         validate_rtx5090_receipt_identity(profile_manifest, receipt, receipt_errors)
         if receipt_errors:
             parser.error("; ".join(receipt_errors))
-    clients = {row["id"]: row["client_distribution"]
-               for row in load(src_dir / "compatibility.json")["profiles"]}
-    if omp_descriptor:
-        clients = {key: omp_descriptor["platforms"][platform]
-                   for key, platform in OMP_PROFILE_PLATFORMS.items()}
-    for name, profile in staged_profiles.items():
-        if lane is not None:
-            apply_lane_template(profile, lane, profile_to)
-        stamp_profile(profile, args.release, profile_manifest, clients)
-        if configuration_identity(profile) != config_sha:
-            parser.error(f"profile snapshot {name} cannot represent --config-sha; "
-                         "supply matching shapes with --profile-template-dir")
 
     # 1. Copy the tree.
-    shutil.copytree(src_dir, dst_dir, dirs_exist_ok=bool(prepared))
+    shutil.copytree(src_dir, dst_dir, dirs_exist_ok=bool(prepared),
+                    ignore=lambda directory, _: [pins.PIN_DIRECTORY] if Path(directory) == src_dir else [])
     if args.lane_template is not None:
         (dst_dir / LANE_TEMPLATE).write_bytes(lane_bytes)
+    if pinned:
+        write_pin(dst_dir)
     if "NINFER_RELEASE_NOTES.md" in prepared:
         (dst_dir / "NINFER_RELEASE_NOTES.md").write_bytes(prepared["NINFER_RELEASE_NOTES.md"])
     # A predecessor audit describes its staged bytes, not this successor's mutations.
@@ -543,6 +613,9 @@ def main() -> int:
     manifest_path = dst_dir / "manifest.json"
     manifest = load(manifest_path)
     manifest["release"] = args.release
+    manifest.pop("spec_cost_table", None)  # A successor must present its own capture.
+    if pinned:
+        manifest["spec_cost_table"] = profile_manifest["spec_cost_table"]
     if model_changed:
         components = manifest["components"]
         native_model = effective_native_model(source_manifest)
@@ -583,18 +656,7 @@ def main() -> int:
         **source_metadata,
     })
     manifest["runtime_identity"].update(profile_manifest["runtime_identity"])
-    for name, template in staged_profiles.items():
-        output = dst_dir / "profiles" / name
-        output.parent.mkdir(exist_ok=True)
-        save_profile(output, template)
-    checkpoint_host = checkpoint_host_directory(args.release)
-    for path in (dst_dir / "profiles").glob("*.json"):
-        profile = load(path)
-        server = profile["server"]
-        if (server.get("status_schema_version") == 2
-                and server.get("checkpoint_host_directory") != checkpoint_host):
-            server["checkpoint_host_directory"] = checkpoint_host
-            save_profile(path, profile)
+    write_profiles(dst_dir)
     # A staged tree is a draft: the predecessor's acceptance does not carry, and the cut is
     # gated on a fresh composed acceptance against the published component.
     manifest["status"] = "draft"
@@ -706,6 +768,9 @@ def main() -> int:
     qual_path = dst_dir / "qualification.json"
     qualification = load(qual_path)
     qualification["release"] = args.release
+    qualification.pop("spec_cost_table", None)
+    if pinned:
+        qualification["spec_cost_table"] = manifest["spec_cost_table"]
     # Measurements and waivers belong to their original subject, not the copied tree.
     # Explicit successor observations can be supplied by the prepared-draft merge below.
     qualification["observed_gates"] = {}

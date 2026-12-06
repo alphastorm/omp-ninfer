@@ -26,12 +26,14 @@ from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_io import atomic_write, atomic_write_json, git
+from spec_cost_pins import TABLE_ASSET
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = "qualification/receipt-audit.json"
 PHASES = ("lane-stage", "composed-final")
-GENERATED = {"manifest.json", "qualification.json", "compatibility.json", "COMPATIBILITY.md", AUDIT}
-MUTABLE = GENERATED | {"NINFER_RELEASE_NOTES.md", "acceptance/composed-external-installation.json"}
+# A fresh capture can yield byte-identical table contents, but never an identical release-bound receipt.
+GENERATED = {"manifest.json", "qualification.json", "compatibility.json", "COMPATIBILITY.md", AUDIT, TABLE_ASSET}
+MUTABLE = (GENERATED - {TABLE_ASSET}) | {"NINFER_RELEASE_NOTES.md", "acceptance/composed-external-installation.json"}
 
 
 class Refusal(ValueError):

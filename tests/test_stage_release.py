@@ -62,7 +62,7 @@ class StageReleaseTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertTrue(any(message in error for error in lane_template_errors({**lane, field: value})))
 
-    def stage_qwen4(self, template="qwen4.json", *, predecessor=None, rejected_receipts=()):
+    def stage_qwen4(self, template="qwen4.json", *, predecessor=None, rejected_receipts=(), pin=False):
         if predecessor is None:
             source, release = "v0.20.0", "v0.21.0"
             temporary = tempfile.TemporaryDirectory()
@@ -111,6 +111,32 @@ class StageReleaseTests(unittest.TestCase):
             "--source-archive-sha", source_archive_sha,
             "--checksums", str(checksums), "--lane-template", str(lane_file),
             "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)]
+        if pin:
+            import spec_cost_pins as pins
+
+            table_path = root / "table.fixture"
+            capture_path = root / "capture.fixture"
+            raw = json.dumps({"format": pins.FORMAT, "key": "1"*64, "weights": [0.125] * 16}).encode()
+            table_path.write_bytes(raw)
+            hardware = "2" * 64
+            self.save(capture_path, {
+                **pins.capture_subject(release, pins.REFERENCE + "sha256:" + "6"*64, "f"*40, "7"*64,
+                                       lane["model"]["artifact_sha256"], lane["public_model_id"],
+                                       pins.sha256(lane_file.read_bytes()), hardware),
+                "format": pins.FORMAT, "key": "1"*64, "table_sha256": pins.sha256(raw),
+            })
+            render = root / "pin-preview"
+            pin_args = ["--spec-cost-table", str(table_path), "--spec-cost-capture", str(capture_path)]
+            result = self.stage(root, None, source_release=source, dependency_args=[
+                *driver_arguments[:-2], *pin_args, "--render-pin-profiles", str(render)])
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            config = json.loads(result.stdout)["configuration_sha256"]
+            receipt["identity"]["config_sha256"] = config
+            receipt.update(status="passed", hardware_id_sha256=hardware,
+                           spec_cost_table=pins.strict_outcome(pins.sha256(raw)))
+            receipt["gates"]["agent_protocol"] = {"status": "passed", "no_resurrection": True,
+                                                 "spec_cost_table": receipt["spec_cost_table"]}
+            driver_arguments += pin_args
         for changes, error in rejected_receipts:
             self.save(receipt_path, {**receipt, **changes})
             result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
@@ -120,6 +146,12 @@ class StageReleaseTests(unittest.TestCase):
         self.save(receipt_path, receipt)
         result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        if pin:
+            preview = render / "releases" / release
+            for path in (preview / "profiles").glob("*.json"):
+                self.assertEqual((target / "profiles" / path.name).read_bytes(), path.read_bytes())
+            for name in (pins.TABLE_ASSET, pins.CAPTURE_ASSET, LANE_TEMPLATE):
+                self.assertEqual((target / name).read_bytes(), (preview / name).read_bytes())
         return root, src, target, lane, config, lifecycle
 
     def promote_qwen4(self, root, target):
@@ -136,6 +168,28 @@ class StageReleaseTests(unittest.TestCase):
         for template, window, dtype, concurrency in (("qwen4.json", 131072, "fp8", 2), *LONG_CONTEXT_TEMPLATES):
             with self.subTest(template=template):
                 self.assert_qwen4_routes(template, window, dtype, concurrency)
+
+    def test_pinned_profiles_and_capture_are_staged_without_reencoding(self):
+        import spec_cost_pins as pins
+
+        root, _, target, _, config, _ = self.stage_qwen4(pin=True)
+        manifest = self.load(target / "manifest.json")
+        pin = pins.release_pin(root, manifest)
+        self.assertEqual(self.load(target / "qualification.json")["spec_cost_table"], pin.binding)
+        self.promote_qwen4(root, target)
+        for snapshot in (target / "profiles").glob("*.json"):
+            promoted = root / "profiles" / snapshot.name
+            self.assertEqual(promoted.read_bytes(), snapshot.read_bytes())
+            profile = self.load(promoted)
+            self.assertEqual(profile["server"]["spec_cost_table"], pin.binding["table"])
+            profile["server"].pop("spec_cost_table")
+            self.assertNotEqual(configuration_identity(profile), config)
+        snapshot = target / "profiles/qwen38-rtx5090-windows-docker-local.json"
+        profile = self.load(snapshot)
+        profile["server"].pop("spec_cost_table")
+        self.save(snapshot, profile)
+        result = self.release_tool(root, target.name, "verify_release", "--json")
+        self.assertIn("both release-local route snapshots", result.stdout)
 
     def assert_qwen4_routes(self, template, window, dtype, concurrency):
         from client_acceptance import container_configuration
@@ -627,7 +681,8 @@ class StageReleaseTests(unittest.TestCase):
             "--image-digest", ninfer["oci_manifest_digest"],
             "--runtime-receipt-release", ninfer["runtime_receipt_release"],
             "--archive-name", ninfer["binary_archive_url"].rsplit("/", 1)[-1],
-            *(["--config-sha", config_sha] if config_sha else ["--keep-deployment-profile"]),
+            *(["--config-sha", config_sha] if config_sha else
+              [] if "--spec-cost-table" in (dependency_args or []) else ["--keep-deployment-profile"]),
         ]
         if descriptor is not None:
             command.extend(["--omp-component", str(descriptor)])

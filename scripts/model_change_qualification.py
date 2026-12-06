@@ -16,6 +16,7 @@ from pathlib import Path
 import quality_screen as quality
 import redaction_screen
 import speed_gate
+import spec_cost_pins as pins
 from speed_gate import ORDER, digest, positive_number, require_sha256
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,9 +54,11 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def tools():
-    return {path.name: file_sha(path) for path in map(Path, (__file__, quality.__file__,
-                                                              redaction_screen.__file__, speed_gate.__file__))}
+def tools(*, pinned=False):
+    sources = (__file__, quality.__file__, redaction_screen.__file__, speed_gate.__file__)
+    if pinned:
+        sources += (pins.__file__,)
+    return {path.name: file_sha(path) for path in map(Path, sources)}
 
 
 def comparison_subjects_differ(old, new):
@@ -63,17 +66,17 @@ def comparison_subjects_differ(old, new):
         return True
     return (old["model_id"] == new["model_id"] == "q4-ninfer"
             and old["model_artifact_sha256"] == new["model_artifact_sha256"]
-            and old["config_sha256"] != new["config_sha256"]
+            and (old["config_sha256"] != new["config_sha256"]
+                 or old.get("spec_cost_capture_sha256") != new.get("spec_cost_capture_sha256"))
             and old["profile_sha256"] != new["profile_sha256"])
 
 
-def validate_plan(plan, root):
+def validate_plan(plan, root, pin_root=None):
     check(plan["mode"] == "model-change" and plan["lane"] == "rtx5090" and
           plan["schema_version"] == 1 and plan["phase"] in ("bring-up", "release-qualification"),
           "expected an RTX 5090 model-change plan")
     if plan["phase"] == "release-qualification" or plan["founder_decision_sha256"] is not None:
         require_sha256(plan["founder_decision_sha256"], "founder decision")
-    check(plan["tools_sha256"] == tools() and plan["rule"] == RULE, "method changed since freeze")
     require_sha256(plan["screen_inputs_sha256"], "frozen resolved screen inputs")
     require_sha256(plan["hardware_id_sha256"], "frozen physical GPU identity")
     for key, names in (("prompts_sha256", IDS), ("scorers_sha256", SCORERS)):
@@ -82,8 +85,12 @@ def validate_plan(plan, root):
             require_sha256(value, name)
     subjects = plan["subjects"]
     check(set(subjects) == set(ARM.values()), "need incumbent and candidate subjects")
+    pinned = any("spec_cost_table_sha256" in subject for subject in subjects.values())
+    check(plan["tools_sha256"] == tools(pinned=pinned) and plan["rule"] == RULE, "method changed since freeze")
     for subject in subjects.values():
         fields = {"model_artifact_sha256", "binary_sha256", "config_sha256", "profile_sha256"}
+        if "spec_cost_table_sha256" in subject:
+            fields |= pins.PIN_FIELDS
         check(set(subject) == fields | {"model_id", "source_commit", "image_reference"},
               "unexpected subject fields")
         for field in fields:
@@ -109,6 +116,36 @@ def validate_plan(plan, root):
                  "model_artifact_sha256": manifest["components"]["model"]["artifact_sha256"]}
     check(manifest["release"] == release and manifest["status"] == "ready" and
           all(old[k] == v for k, v in published.items()), "A is not the declared published incumbent")
+    candidate_root = pin_root or root
+    candidate_manifest_path = candidate_root / "releases" / plan["release"] / "manifest.json"
+    candidate_manifest = load(candidate_manifest_path) if candidate_manifest_path.is_file() else {"release": plan["release"]}
+    check(pin_root is None or "spec_cost_table" in candidate_manifest, "--pin-root must contain a rendered pin")
+    for label, directory, document, subject, release_name in (
+        ("incumbent", root, manifest, old, release),
+        ("candidate", candidate_root, candidate_manifest, new, plan["release"]),
+    ):
+        check(document["release"] == release_name, f"{label}: pin release does not match comparison plan")
+        pin = pins.release_pin(directory, document)
+        check({key: subject[key] for key in pins.PIN_FIELDS & subject.keys()} ==
+              pins.subject_pin(pin.binding if pin else None), f"{label}: plan pin differs from release")
+        if pin:
+            from verify_release import configuration_identity
+
+            check(pin.binding["hardware_id_sha256"] == plan["hardware_id_sha256"],
+                  f"{label}: pin capture GPU differs from frozen hardware custody")
+            image = document["components"]["ninfer"]
+            profile = directory / "releases" / release_name / "profiles" / Path(document["product"]["profile"]).name
+            expected = {"image_reference": image["oci_reference"], "source_commit": image["source_commit"],
+                        "binary_sha256": image["server_binary_sha256"],
+                        "model_id": document["runtime_identity"]["public_model_id"],
+                        "model_artifact_sha256": document["components"]["model"]["artifact_sha256"],
+                        "config_sha256": document["runtime_identity"]["configuration_sha256"],
+                        "profile_sha256": file_sha(profile)}
+            rendered = load(profile)
+            check(all(subject[key] == value for key, value in expected.items())
+                  and rendered["server"].get("spec_cost_table") == pin.binding["table"]
+                  and configuration_identity(rendered) == subject["config_sha256"],
+                  f"{label}: pinned comparison differs from its rendered release profile")
 
 
 def response_bytes(row):
@@ -162,6 +199,9 @@ def capture(plan, arm, kind, locator):
           receipt["quality_tool_sha256"] == plan["tools_sha256"]["quality_screen.py"] and
           receipt["scorers_sha256"] == plan["scorers_sha256"], "wrong capture kind, prompt set or scorer")
     subject = plan["subjects"][ARM[arm]]
+    pin_sha = subject.get("spec_cost_table_sha256")
+    pins.require_observation(server, pin_sha, f"{ARM[arm]} fresh start")
+    pins.require_observation(receipt, pin_sha, f"{ARM[arm]} {kind} receipt")
     runtime = receipt["runtime_identity"]
     for field, observed in (("model_id", runtime["model_id"]), ("source_commit", runtime["patch_stack_sha"]),
                             ("model_artifact_sha256", runtime["model_artifact_sha256"]),
@@ -219,7 +259,8 @@ def capture(plan, arm, kind, locator):
     return Capture(directory, boot, end, inputs, requests, outputs, timings, leaks,
                    {"files_sha256": files, "receipt_sha256": file_sha(receipt_path),
                     "server_sha256": file_sha(server_path), "request_suite_sha256": digest(requests),
-                    "prompt_membership": membership})
+                    "prompt_membership": membership,
+                    **({"spec_cost_table": server["spec_cost_table"]} if pin_sha else {})})
 
 
 def protected_categories(incumbent, candidate):
@@ -311,6 +352,11 @@ def speed(captures):
 def candidate_seal(plan, plan_sha, caps):
     """Carry the retained-file edges the next same-model identity-first reader authenticates."""
     subject = plan["subjects"]["candidate"]
+    pin_sha = subject.get("spec_cost_table_sha256")
+    for job, arm, _ in JOBS:
+        pins.require_observation(caps[job].evidence, plan["subjects"][ARM[arm]].get("spec_cost_table_sha256"), job)
+    pin = ({**{key: subject[key] for key in pins.PIN_FIELDS},
+            "spec_cost_table": caps["B_screen"].evidence["spec_cost_table"]} if pin_sha else {})
     baseline = {}
     for kind in ("screen", "determinism"):
         evidence = caps["B_" + kind].evidence
@@ -324,7 +370,7 @@ def candidate_seal(plan, plan_sha, caps):
             "binary_sha256": subject["binary_sha256"], "model_sha256": subject["model_artifact_sha256"],
             "profile_sha256": subject["profile_sha256"], "image_reference": subject["image_reference"],
             "quality_tool_sha256": plan["tools_sha256"]["quality_screen.py"], "scorers_sha256": plan["scorers_sha256"],
-            **baseline, "outputs_sha256": {key: hashlib.sha256(value).hexdigest()
+            **pin, **baseline, "outputs_sha256": {key: hashlib.sha256(value).hexdigest()
                                           for key, value in caps["B_screen"].outputs.items()}}
 
 
@@ -414,6 +460,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--plan-sha256", required=True, help="out-of-band premeasurement byte digest")
+    parser.add_argument("--pin-root", type=Path,
+                        help="premeasurement release tree produced by stage_release.py --render-pin-profiles")
     parser.add_argument("--captures", required=True, type=Path)
     parser.add_argument("--custody", required=True, type=Path)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -425,7 +473,7 @@ def main(argv=None):
         raw = args.plan.read_bytes()
         check(hashlib.sha256(raw).hexdigest() == args.plan_sha256, "plan differs from freeze")
         plan = json.loads(raw)
-        validate_plan(plan, ROOT)
+        validate_plan(plan, ROOT, args.pin_root)
         review = None if args.worksheet else load(args.dispositions)
         check(args.worksheet or isinstance(review, dict), "need a completed disposition form")
         result = compare(plan, args.plan_sha256, load(args.captures), args.custody, review)

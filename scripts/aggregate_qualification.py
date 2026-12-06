@@ -458,7 +458,7 @@ def bind_runtime_receipt(inputs: Inputs, root: Path, manifest: dict[str, Any],
                          behavior: dict[str, Any], file: Path | str) -> dict[str, Any]:
     receipt = inputs.binding(root, behavior, file)
     runtime = manifest["runtime_identity"]
-    if uses_qwen4_long_context(runtime):
+    if uses_qwen4_long_context(runtime) or "spec_cost_table" in manifest:
         base = f"releases/{manifest['release']}"
         edge = behavior.get("lane_template")
         require(behavior.get("repository_path") == f"{base}/qualification/rtx5090.json"

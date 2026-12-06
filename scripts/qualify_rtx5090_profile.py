@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _probe_request_options import add_request_options_argument, request_options_binding  # noqa: E402
 from fleet_probe import IDENTITY_KEYS, Lane, now, required_counter, wait_ready  # noqa: E402
 from release_profiles import QWEN4_LONG_CONTEXT_LOG_SCHEMA, uses_qwen4_long_context  # noqa: E402
+import spec_cost_pins as pins
 from restore_probe import output_text  # noqa: E402
 from run_mtp_ablation import AblationError, request_identity, request_log_schema, require_terminal_log_schema  # noqa: E402
 
@@ -206,7 +207,8 @@ def gate_decode(lane: Lane, request_id: str, *,
 
 
 def gate_agent_protocol(lane: Lane, restart_cmd: str | None, *,
-                        request_options: dict[str, Any] | None = None) -> dict[str, Any]:
+                        request_options: dict[str, Any] | None = None,
+                        pin_sha: str | None = None, prior_identity: dict | None = None) -> dict[str, Any]:
     def respond(text: str, previous: str | None = None) -> dict[str, Any]:
         document, _ = lane.respond(text, previous, 16, request_options=request_options)
         return document
@@ -245,9 +247,14 @@ def gate_agent_protocol(lane: Lane, restart_cmd: str | None, *,
     deleted_status, deleted_code = continue_status(fork_a["id"])
     survivor_status, _ = continue_status(fork_b["id"])
     post_restart_deleted_status = None
+    pin = {}
     if restart_cmd:
         subprocess.run(restart_cmd, shell=True, check=True, capture_output=True, timeout=600)
         wait_ready(lane, 600.0)
+        if pin_sha:
+            after = lane.status()
+            pins.require(after.get("identity") == prior_identity, "qualification restart changed runtime identity")
+            pin["spec_cost_table"] = pins.observe(after.get("speculative"), pin_sha)
         post_restart_deleted_status, _ = continue_status(fork_a["id"])
     passed = (live_sibling_status == 200 and parent_delete_status == 200 and deleted_status == 404
               and deleted_code == "previous_response_not_found" and survivor_status == 200
@@ -265,6 +272,7 @@ def gate_agent_protocol(lane: Lane, restart_cmd: str | None, *,
         "surviving_descendant_continued": survivor_status == 200,
         "live_sibling_continuation_status": live_sibling_status,
         "live_sibling_continuation_error_code": live_sibling_code,
+        **pin,
     }
 
 
@@ -279,12 +287,19 @@ def main() -> int:
     parser.add_argument("--maximum-context-tokens", type=int,
                         help="candidate context ceiling, including reserved completion tokens")
     parser.add_argument("--restart-cmd")
+    parser.add_argument("--spec-cost-table-sha256", help="require this pin to load strictly before and after restart")
+    parser.add_argument("--hardware-id-sha256", help="independently observed GPU custody digest for a pinned run")
     parser.add_argument("--log-cmd", help="command printing JSONL; required for Qwen4 long context, "
                         "including server_start and the qualification prefill")
     parser.add_argument("--vram-cmd")
     parser.add_argument("--receipt", type=Path, required=True)
     add_request_options_argument(parser, gates=REQUEST_GATES)
     args = parser.parse_args()
+    pin_sha = args.spec_cost_table_sha256
+    if ((pin_sha is None) != (args.hardware_id_sha256 is None)
+            or pin_sha is not None and (not pins.is_sha(pin_sha) or not pins.is_sha(args.hardware_id_sha256)
+                                        or not args.restart_cmd)):
+        parser.error("pinned qualification requires the table and GPU custody SHA-256 values and --restart-cmd")
     if (args.minimum_prompt_tokens < 0 or (args.maximum_context_tokens is not None
             and not 0 <= args.minimum_prompt_tokens <= args.maximum_context_tokens - 128)):
         parser.error("prompt floor must fit the context ceiling with 128 completion tokens reserved")
@@ -301,6 +316,7 @@ def main() -> int:
 
     lane = lane_for("status")
     status_before = lane.status()
+    pin = pins.observe(status_before.get("speculative"), pin_sha)
     runtime = status_before["runtime"]
     window = runtime.get("max_context")
     long_context = uses_qwen4_long_context({"public_model_id": runtime.get("public_model_id"),
@@ -319,6 +335,8 @@ def main() -> int:
         "vram_used_mib_idle": vram_mib(args.vram_cmd),
         "gates": {},
     }
+    if pin_sha:
+        receipt.update(spec_cost_table=pin, hardware_id_sha256=args.hardware_id_sha256)
     if binding is not None:
         receipt["request_options"] = binding
     lanes = {gate: lane_for(gate) for gate in REQUEST_GATES}
@@ -333,7 +351,8 @@ def main() -> int:
     receipt["gates"]["decode"] = gate_decode(lanes["decode"], decode_request, request_options=options.get("decode"))
     print("decode", json.dumps(receipt["gates"]["decode"]), flush=True)
     receipt["gates"]["agent_protocol"] = gate_agent_protocol(
-        lanes["protocol"], args.restart_cmd, request_options=options.get("protocol"))
+        lanes["protocol"], args.restart_cmd, request_options=options.get("protocol"),
+        pin_sha=pin_sha, prior_identity=status_before["identity"])
     print("agent_protocol", json.dumps(receipt["gates"]["agent_protocol"]), flush=True)
     starts, records = {}, []
     if args.log_cmd:
@@ -400,4 +419,7 @@ if __name__ == "__main__":
         sys.exit(main())
     except urllib.error.HTTPError as error:
         print(f"HTTP {error.code} on {error.url}: {error.read().decode(errors='replace')[:800]}", file=sys.stderr)
+        sys.exit(1)
+    except ValueError as error:
+        print(f"qualification refused: {error}", file=sys.stderr)
         sys.exit(1)

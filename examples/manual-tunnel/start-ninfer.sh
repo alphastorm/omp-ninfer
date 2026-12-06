@@ -10,15 +10,19 @@ API_KEY_FILE=
 LOG_DIR=
 CHECKPOINT_DIR=
 CHECK_CONTRACT=false
+PIN_POLICY=error
 
 usage() {
   cat <<'EOF'
-usage: start-ninfer.sh --model PATH --api-key-file PATH --log-dir PATH --checkpoint-dir PATH
+usage: start-ninfer.sh --model PATH --api-key-file PATH --log-dir PATH --checkpoint-dir PATH [--production]
        start-ninfer.sh --check-contract
 
 Starts the exact digest-pinned NInfer image of the current release on the runtime host's
 loopback with a durable session store. The release manifest must be installable (`candidate`
 or `ready`); a draft is rejected before Docker runs.
+
+Pins are strict by default, including after Docker restarts. --production is for ready
+releases only: it lets NInfer serve adaptively if the engine refuses the requested pin.
 
 The profile's Host KV pool holds two sessions at the 131,072-token ceiling, so it declares the
 runtime-host memory that pool needs; the launcher refuses before the load if the host is smaller.
@@ -47,6 +51,10 @@ while (($#)); do
       CHECK_CONTRACT=true
       shift
       ;;
+    --production)
+      PIN_POLICY=adaptive
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -60,6 +68,10 @@ while (($#)); do
 done
 
 if "$CHECK_CONTRACT"; then
+  if [[ "$PIN_POLICY" != error ]]; then
+    printf 'error: --check-contract is always strict\n' >&2
+    exit 2
+  fi
   python3 "$ROOT/scripts/verify_release.py"
   printf 'launcher contract valid\n'
   exit 0
@@ -70,7 +82,11 @@ if [[ -z "$MODEL_PATH" || -z "$API_KEY_FILE" || -z "$LOG_DIR" || -z "$CHECKPOINT
   exit 2
 fi
 
-python3 "$ROOT/scripts/verify_release.py" --require-installable
+if [[ "$PIN_POLICY" == adaptive ]]; then
+  python3 "$ROOT/scripts/runtime_spec_cost.py" verify-production "$ROOT" "$MANIFEST"
+else
+  python3 "$ROOT/scripts/verify_release.py" --require-installable
+fi
 
 CHECKPOINT_HOST_DIRECTORY=$(python3 - "$PROFILE" <<'PY'
 import json
@@ -251,6 +267,7 @@ for value in (
     served["--kv-dtype"],
     str(server.get("status_schema_version", 1)),
     str(profile["runtime_host"].get("container_memory_mib", 0)),
+    server.get("spec_cost_table", {}).get("sha256", ""),
     *server["arguments"],
 ):
     print(value, end="\0")
@@ -270,7 +287,11 @@ EXPECTED_MAX_CONTEXT=${PROFILE_VALUES[10]}
 EXPECTED_KV_CACHE=${PROFILE_VALUES[11]}
 EXPECTED_STATUS_SCHEMA=${PROFILE_VALUES[12]}
 CONTAINER_MEMORY_MIB=${PROFILE_VALUES[13]}
-PROFILE_ARGS=("${PROFILE_VALUES[@]:14}")
+PIN_SHA=${PROFILE_VALUES[14]}
+PROFILE_ARGS=("${PROFILE_VALUES[@]:15}")
+if [[ -n "$PIN_SHA" ]]; then
+  CONTAINER_MODEL=/models/model.ninfer
+fi
 MEMORY_ARGS=()
 if ((CONTAINER_MEMORY_MIB > 0)); then
   MEMORY_ARGS=(--memory "${CONTAINER_MEMORY_MIB}m" --memory-swap "${CONTAINER_MEMORY_MIB}m")
@@ -365,6 +386,25 @@ if ((MINIMUM_RUNTIME_MEMORY_MIB > 0)) && ((PROBE_MEMORY_MIB < MINIMUM_RUNTIME_ME
   exit 1
 fi
 
+PIN_MOUNT=()
+PIN_ARGS=()
+if [[ -n "$PIN_SHA" ]]; then
+  PIN_VALUES=()
+  while IFS= read -r -d '' value; do
+    PIN_VALUES+=("$value")
+  done < <(
+    python3 "$ROOT/scripts/runtime_spec_cost.py" stage "$ROOT" "$MANIFEST" "$PIN_POLICY" \
+      "$CHECKPOINT_DIR" "$LOG_DIR" "$MODEL_PATH" "$API_KEY_FILE"
+  )
+  if [[ ${#PIN_VALUES[@]} != 7 || "${PIN_VALUES[4]}" != "$PIN_SHA" ]]; then
+    printf 'error: staged spec cost request does not match the verified release profile\n' >&2
+    exit 1
+  fi
+  PIN_SOURCE=${PIN_VALUES[0]}
+  PIN_MOUNT=(--mount "type=bind,source=$PIN_SOURCE,target=/run/ninfer/spec-cost,readonly")
+  PIN_ARGS=("${PIN_VALUES[@]:1}")
+fi
+
 # The container binds every interface inside its own network namespace and Docker publishes
 # that port on the runtime host's loopback only. This is the one shape that reaches the
 # operator on Docker Desktop, where a "host" network is the engine VM's, not the machine's
@@ -391,13 +431,19 @@ CONTAINER_ID=$(
     --volume "$API_KEY_FILE:/run/secrets/ninfer_api_key:ro" \
     --volume "$LOG_DIR:/logs" \
     --volume "$CHECKPOINT_DIR:$CHECKPOINT_MOUNT_TARGET" \
+    ${PIN_MOUNT[@]+"${PIN_MOUNT[@]}"} \
     "$IMAGE" \
     /usr/local/bin/ninfer-serve \
     "$CONTAINER_MODEL" \
     "${PROFILE_ARGS[@]}" \
+    ${PIN_ARGS[@]+"${PIN_ARGS[@]}"} \
     --api-key-file /run/secrets/ninfer_api_key \
     --request-log-jsonl /logs/requests.jsonl
 )
+if [[ -n "$PIN_SHA" ]]; then
+  docker container inspect "$CONTAINER" | \
+    python3 "$ROOT/scripts/runtime_spec_cost.py" inspect "$PIN_SOURCE" "$PIN_SHA" "$PIN_POLICY"
+fi
 printf 'started %s (%s)\n' "$CONTAINER" "$CONTAINER_ID"
 
 probe_loopback() {
@@ -436,6 +482,7 @@ if [[ "$LOOPBACK_REACHABLE" != true ]]; then
 fi
 
 python3 - \
+  "$ROOT" \
   "$API_KEY_FILE" \
   "$EXPECTED_UPSTREAM_COMMIT" \
   "$EXPECTED_SOURCE_COMMIT" \
@@ -448,6 +495,8 @@ python3 - \
   "$EXPECTED_KV_CACHE" \
   "$EXPECTED_STATUS_SCHEMA" \
   "$EXPECTED_MODEL_ID" \
+  "$PIN_SHA" \
+  "$PIN_POLICY" \
   "http://$PUBLISHED_BIND_HOST:$PUBLISHED_PORT/v1/ninfer/status" <<'PY'
 import json
 import sys
@@ -456,8 +505,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-(key_path, upstream, source, binary_sha, model_sha, config_sha, deployment_profile,
- max_concurrency, max_context, kv_cache, status_schema, model_id, status_url) = sys.argv[1:]
+(root, key_path, upstream, source, binary_sha, model_sha, config_sha, deployment_profile,
+ max_concurrency, max_context, kv_cache, status_schema, model_id, pin_sha, policy, status_url) = sys.argv[1:]
+sys.path.insert(0, str(Path(root) / "scripts"))
+from spec_cost_pins import observe
 api_key = Path(key_path).read_text(encoding="utf-8").strip()
 request = urllib.request.Request(
     status_url,
@@ -502,7 +553,11 @@ mismatches = [
 ]
 if mismatches:
     raise SystemExit("error: authenticated NInfer identity mismatch\n" + "\n".join(mismatches))
-print(json.dumps({
+try:
+    outcome = observe(status.get("speculative"), pin_sha or None, policy)
+except ValueError as error:
+    raise SystemExit(f"error: {error}") from None
+receipt = {
     "artifact_type": status["artifact_type"],
     "schema_version": status["schema_version"],
     "status": status["status"],
@@ -511,7 +566,10 @@ print(json.dumps({
     "binary_sha256": identity["binary_sha256"],
     "model_artifact_sha256": identity["model_artifact_sha256"],
     "config_sha256": identity["config_sha256"],
-}, indent=2, sort_keys=True))
+}
+if outcome is not None:
+    receipt["spec_cost_table"] = outcome
+print(json.dumps(receipt, indent=2, sort_keys=True))
 PY
 
 printf 'NInfer is ready on the runtime host loopback http://%s:%s with a durable session store at %s\n' \

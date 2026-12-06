@@ -462,6 +462,39 @@ Supply private inputs as arguments to `candidate`, not as plan fields:
   `omp-ninfer.rtx5090-handoff/1`, a filename-keyed `files` object and exactly the three parsed
   `driver_arguments` pairs; arbitrary arguments are never forwarded.
   The additional runtime evidence arguments above remain separate from that three-pair handoff.
+- For a Qwen4 DFlash2 pin, capture once on the selected RTX 5090, before freezing the comparison.
+  Use `scripts/capture_rtx5090_spec_cost.py --help` with the candidate's immutable OCI digest,
+  source and executable hashes, exact model file and base RTX 5090 template, and the release's
+  checkpoint seccomp profile. The independent hardware custody value is the SHA-256 of the
+  canonical NVIDIA GPU UUID (`GPU-` plus the lowercase UUID, no newline). The capture uses a
+  fresh private output directory, a disposable key and checkpoint store, and a temporary
+  loopback port. It requires the candidate image to support durable serving with the template
+  unchanged.
+- Use the same staging arguments with `--spec-cost-table PATH --spec-cost-capture PATH
+  --render-pin-profiles NEW_DIRECTORY` and no lane receipt to render the pinned configuration
+  and both route profiles. This preview does not stage or change a release. Use its output hashes
+  for the comparison candidate subject and its directory as `model_change_qualification.py
+  --pin-root`. Use `model_change_qualification.tools(pinned=True)` for the reducer hashes.
+  Freeze the resulting comparison plan digest as `rtx5090-model-change-plan` of kind `scope`
+  in the release plan. Do not capture again after freezing.
+- Qualify by importing those exact bytes strictly in fresh processes. With managed lifecycle
+  configuration, set `spec_cost_table` to `path` (a private `<sha256>/table.json`),
+  `sha256`, and `on_refusal: error`. Preserve the profile's resource limits. Retain the
+  authenticated engine pin outcome in both `evidence/server.json` and each screen receipt as
+  `spec_cost_table`: `state`, `expected_sha256`, `loaded_sha256`, `costs_pinned`, `on_refusal`,
+  and `refusal_reason`. Pass the expected table and independently measured hardware SHA-256
+  values to `qualify_rtx5090_profile.py` along with its restart command. Include the capture,
+  table and pre-pin template in the hash-closed handoff; the stage-input fields are
+  `spec_cost_capture`, `spec_cost_table` and `lane_template`. The two client routes share one
+  release-local pin. Neither a capture receipt nor a passing adaptive boot substitutes for
+  an observed strict import.
+- The documented launcher remains strict; neither candidate installs nor acceptance use
+  `--production`. A ready-release operator can select `--production` to permit a typed NInfer
+  pin refusal. The launcher still verifies the release, model, image and serving identity.
+  Its startup result distinguishes `unpinned`, `loaded` and `degraded`; degraded keeps the
+  expected SHA-256 and refusal reason, with no loaded SHA-256. Restart retries the original
+  requested pin from the dedicated read-only bind. Do not edit the checked-in pin to repair
+  a live service.
 - Each re-cut native lane requires `--bundle LANE=DIR` and
   `--native-publication LANE=JSON`; repeat per lane. External package files use
   `--asset ROLE=PATH` when the bundle declares them. Carried native lanes take neither bundle
