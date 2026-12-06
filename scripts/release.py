@@ -351,7 +351,8 @@ class ReleaseDriver:
         return path
 
     def declared(self, group: str, path: str) -> bool:
-        if group == "lane-pin" and path in ("examples/manual-tunnel/models.fragment.yml",
+        if group == "lane-pin" and path in ("examples/manual-tunnel/fail-closed.yml",
+                                            "examples/manual-tunnel/models.fragment.yml",
                                             "examples/windows-docker-local/models.fragment.yml"):
             return True
         if group == "guide":

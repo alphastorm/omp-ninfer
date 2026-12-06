@@ -806,6 +806,45 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(failed["expected_requests"], 3)
             self.assertEqual(failed["failure"]["evidence_sha256"], MODULE.sha256_file(evidence))
 
+    def test_schema35_numerical_failure_survives_resume_on_a_new_process(self) -> None:
+        from test_run_variant_campaign import MODEL, StartupSchemaTests, arm, request_done
+
+        start = StartupSchemaTests.shared_pool_fixture(35)
+        start["identity"].update(binary_sha256=SHA_B, model_artifact_sha256=SHA_C,
+                                 weights_id=SHA_C, patch_stack_sha=COMMIT)
+        resumed = {**start, "server_instance_id": "resumed"}
+        step = "responses_short/r0/single"
+        identity_args = {"campaign_id": SHA_A, "corpus_sha256": SHA_A, "lane": "rtx-test", "arm": 3}
+        client = {"request_sha256": MODULE.scoped_identity("request", suffix=step, **identity_args),
+                  "session_sha256": MODULE.scoped_identity("session", suffix=step.rsplit("/", 1)[0], **identity_args)}
+        done = request_done(arm("inc", "incumbent"), "resumed", step,
+                            prefill_rate=3000.0, decode_rate=170.0, projection=SHA_A)
+        done.update(artifact_type="ninfer_serve_request_log", schema_version=35)
+        done["request"]["client_identity"] = client
+        failed = {"artifact_type": done["artifact_type"], "schema_version": 35, "event": "request_error",
+                  "server_instance_id": start["server_instance_id"], "request": done["request"],
+                  "error": {"status": 500, "type": "server_error", "code": "numerical_failure",
+                            "param": None, "message": "non-finite logits"}}
+        result = done["result"]
+        trace_row = {"step_id": step, "request_sha256": client["request_sha256"],
+                     "protocol": done["request"]["protocol"], "prompt_tokens": result["prompt_tokens"],
+                     "completion_tokens": result["completion_tokens"], "wall_seconds": 1.0,
+                     "projection_sha256": SHA_A}
+        with tempfile.TemporaryDirectory() as temporary:
+            trace, log = (Path(temporary) / name for name in ("trace.json", "requests.jsonl"))
+            trace.write_text(json.dumps({"artifact_type": MODULE.RUN_ARTIFACT_TYPE, **identity_args,
+                                         "model": MODEL, "expected_requests": 1,
+                                         "scenarios": {step.rsplit("/", 1)[0]:
+                                                       {"status": "complete", "steps": [trace_row]}}}))
+            arguments = {"expected_binary_sha256": SHA_B, "expected_model_sha256": SHA_C,
+                         "expected_source_commit": COMMIT}
+            log.write_text("\n".join(map(json.dumps, (start, resumed, done))) + "\n")
+            receipt = MODULE.summarize_arm(trace, log, **arguments)
+            self.assertEqual(receipt["requests"][0]["request_sha256"], client["request_sha256"])
+            log.write_text("\n".join(map(json.dumps, (start, failed, resumed, done))) + "\n")
+            with self.assertRaisesRegex(MODULE.AblationError, "numerical_failure"):
+                MODULE.summarize_arm(trace, log, **arguments)
+
     def test_combine_enforces_frozen_binary_and_exact_outputs(self) -> None:
         receipts = [arm_receipt(arm, seconds) for arm, seconds in zip(MODULE.ARMS, (20.0, 10.0, 9.8, 8.0))]
         combined = combine_with_control(receipts)

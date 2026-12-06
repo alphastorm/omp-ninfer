@@ -62,7 +62,7 @@ class StageReleaseTests(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.assertTrue(any(message in error for error in lane_template_errors({**lane, field: value})))
 
-    def stage_qwen4(self, template="qwen4.json", *, predecessor=None):
+    def stage_qwen4(self, template="qwen4.json", *, predecessor=None, rejected_receipts=()):
         if predecessor is None:
             source, release = "v0.20.0", "v0.21.0"
             temporary = tempfile.TemporaryDirectory()
@@ -98,18 +98,29 @@ class StageReleaseTests(unittest.TestCase):
         receipt["identity"].update(patch_stack_sha="f"*40, upstream_base_sha="9"*40, binary_sha256="7"*64,
                                    config_sha256=config, deployment_profile=f"qwen4-5090-{release}",
                                    model_id=lane["public_model_id"], model_artifact_sha256=lane["model"]["artifact_sha256"])
+        if lane["request_log_schema_version"] == 35:
+            receipt["request_log_schema_version"] = 35
+            receipt["gates"]["prefill_curve"]["prompt_tokens"] = lane_runtime(lane)["maximum_context_tokens"] - 4096 - 256
         receipt_path = root / "rtx5090.json"
-        self.save(receipt_path, receipt)
-        result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=[
+        target = root / "releases" / release
+        driver_arguments = [
             "--release", release, "--release-tag", tag, "--source-tag", tag.replace("beta", "source"),
             "--archive-name", stem + ".tar.gz", "--archive-sha", "4"*64, "--sbom-sha", "5"*64,
             "--source-commit", "f"*40, "--upstream-commit", "9"*40, "--source-archive", str(archive),
             "--runtime-receipt-release", tag, "--image-digest", "sha256:"+"6"*64, "--binary-sha", "7"*64,
             "--source-archive-sha", source_archive_sha,
             "--checksums", str(checksums), "--lane-template", str(lane_file),
-            "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)])
+            "--lifecycle-sha256", lifecycle, "--lane-receipt", str(receipt_path)]
+        for changes, error in rejected_receipts:
+            self.save(receipt_path, {**receipt, **changes})
+            result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn(error, result.stderr)
+            self.assertFalse(target.exists(), "an inadmissible receipt must not stage a draft")
+        self.save(receipt_path, receipt)
+        result = self.stage(root, None, source_release=source, config_sha=config, dependency_args=driver_arguments)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return root, src, root / "releases" / release, lane, config, lifecycle
+        return root, src, target, lane, config, lifecycle
 
     def promote_qwen4(self, root, target):
         spec = importlib.util.spec_from_file_location("q4_rebind", root / "scripts/rebind_release.py")
@@ -244,6 +255,38 @@ class StageReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertTrue(any("qualification receipt identity.config_sha256" in error
                             for error in json.loads(result.stdout)["errors"]), result.stdout)
+
+    def test_long_context_admission_refuses_legacy_measurements_and_unobserved_schema(self):
+        from aggregate_qualification import verify_runtime
+        from qualification_bundle import Inputs
+
+        for template, window, _, _ in LONG_CONTEXT_TEMPLATES:
+            with self.subTest(template=template):
+                def measured(prompt):
+                    return {"gates": {"prefill_curve": {"status": "passed", "prompt_tokens": prompt}}}
+
+                rejections = (
+                    (measured(130048), "measured prompt tokens"),
+                    (measured(window - 4096 + 1), "measured prompt tokens"),
+                    ({"request_log_schema_version": 34}, "observe request log schema 35"),
+                    ({"request_log_schema_version": None}, "observe request log schema 35"),
+                )
+                root, source, target, _, _, _ = self.stage_qwen4(template, rejected_receipts=rejections)
+                receipt_path = target / "qualification/rtx5090.json"
+                receipt = self.load(receipt_path)
+                manifest = self.load(target / "manifest.json")
+                previous = self.load(source / "manifest.json")
+                for changes, error in (rejections[0], rejections[2]):
+                    self.save(receipt_path, {**receipt, **changes})
+                    rebound = self.release_tool(root, target.name, "rebind_release", "--draft")
+                    self.assertEqual(rebound.returncode, 0, rebound.stdout + rebound.stderr)
+                    result = self.release_tool(root, target.name, "verify_release", "--json")
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertTrue(any(error in message for message in json.loads(result.stdout)["errors"]),
+                                    result.stdout)
+                    with self.assertRaisesRegex(ValueError, error):
+                        verify_runtime(Inputs(), root, target.name, manifest,
+                                       self.load(target / "qualification.json"), previous)
 
     def test_model_change_admits_only_a_passing_frozen_card_and_seal(self):
         from aggregate_qualification import admit, aggregate

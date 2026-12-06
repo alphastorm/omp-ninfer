@@ -544,6 +544,7 @@ def summarize_arm(
                     starts[instance] = record
                 request_id = corpus.request_identity(record)
                 if request_id is not None and request_id in wanted:
+                    corpus.require_no_numerical_failure(record)
                     latest[request_id] = record
     missing = sorted(set(wanted) - set(latest))
     if missing:

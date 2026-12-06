@@ -501,10 +501,16 @@ class StartupSchemaTests(unittest.TestCase):
             failed = {key: value for key, value in records[-1].items()
                       if key not in ("result", "timings_seconds", "speculative")}
             failed.update(event="request_error", error={"status": 500, "type": "server_error",
-                          "code": "numerical_failure", "param": None, "message": "non-finite logits"})
-            records.append(failed)
-            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+                          "code": "generation_failed", "param": None, "message": "generation failed"})
+            log.write_text("\n".join(map(json.dumps, [*records, failed])) + "\n")
             with self.assertRaisesRegex(MODULE.CampaignError, "latest log event was not request_done"):
+                MODULE.summarize_arm(trace, log, matrix=matrix_for())
+            records.insert(-1, failed)
+            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+            self.assertEqual(MODULE.summarize_arm(trace, log, matrix=matrix_for())["status"], "completed")
+            failed["error"].update(code="numerical_failure", message="non-finite logits")
+            log.write_text("\n".join(map(json.dumps, records)) + "\n")
+            with self.assertRaisesRegex(MODULE.CampaignError, "numerical_failure"):
                 MODULE.summarize_arm(trace, log, matrix=matrix_for())
 
     @staticmethod

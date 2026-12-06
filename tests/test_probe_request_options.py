@@ -59,10 +59,9 @@ class CaptureHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.gets.append(self.path)
         if self.path == "/v1/ninfer/status":
-            identity = {key: False if key == "source_dirty" else "fixture" for key in IDENTITY_KEYS}
             self.send_document(200, {"artifact_type": "ninfer_server_status", "schema_version": 1,
-                                     "status": "ok", "identity": identity,
-                                     "runtime": {}, "scheduler": {}, "cache": {}, "mtp": {}})
+                                     "status": "ok", "identity": self.server.runtime_identity,
+                                     "runtime": self.server.runtime, "scheduler": {}, "cache": {}, "mtp": {}})
         else:
             self.send_document(200, {"status": "ok"})
 
@@ -78,7 +77,7 @@ class CaptureHandler(http.server.BaseHTTPRequestHandler):
         payload = json.loads(wire)
         if self.path == "/v1/chat/completions":
             self.send_document(200, {"choices": [{"message": {"content": ANSWER}}],
-                                     "usage": {"prompt_tokens": 16, "completion_tokens": 1}})
+                                     "usage": {"prompt_tokens": self.server.prefill_tokens, "completion_tokens": 1}})
         elif payload.get("previous_response_id") in self.server.deleted:
             self.send_document(404, {"error": {"code": "previous_response_not_found"}})
         else:
@@ -101,6 +100,9 @@ class ProbeRequestOptionsTests(unittest.TestCase):
         self.server.posts = []
         self.server.gets = []
         self.server.deleted = set()
+        self.server.runtime_identity = {key: False if key == "source_dirty" else "fixture" for key in IDENTITY_KEYS}
+        self.server.runtime = {}
+        self.server.prefill_tokens = 16
         self.server.capture_lock = threading.Lock()
         worker = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
         worker.start()
@@ -108,9 +110,9 @@ class ProbeRequestOptionsTests(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def invoke(self, probe, *options, receipt_flag="--receipt"):
+    def invoke(self, probe, *options, receipt_flag="--receipt", model=MODEL):
         argv = ["--base-url", f"http://127.0.0.1:{self.server.server_port}",
-                "--api-key-file", str(self.key), "--model", MODEL, receipt_flag, str(self.receipt)]
+                "--api-key-file", str(self.key), "--model", model, receipt_flag, str(self.receipt)]
         if probe is not concurrency:
             argv.extend(("--long-fixture", str(self.fixture)))
         if probe is speculative:
@@ -132,6 +134,57 @@ class ProbeRequestOptionsTests(unittest.TestCase):
             else:
                 stack.enter_context(mock.patch.object(engine_window_compare, "dt", FIXED_CLOCK))
             return probe.main([*argv, *options])
+
+    def test_long_context_binds_prefill_usage_and_the_matching_runtime_wire_schema(self):
+        model = "q4-ninfer"
+        window = 524288
+        target = window - 4096
+        self.server.runtime_identity["model_id"] = model
+        self.server.runtime = {"public_model_id": model, "max_context": window}
+        self.server.prefill_tokens = target
+        with contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as missing:
+            self.invoke(profile, model=model)
+        self.assertEqual(missing.exception.code, 2)
+        self.assertIn("requires --log-cmd", stderr.getvalue())
+        self.assertFalse(self.receipt.exists())
+
+        def run_log(_cmd, _timeout):
+            request = json.loads(self.server.posts[0][1])
+            wire = {"artifact_type": "ninfer_serve_request_log", "server_instance_id": "server-fixture"}
+            identity = self.server.runtime_identity if matching_identity else {
+                **self.server.runtime_identity, "binary_sha256": "other-binary"}
+            start = {**wire, "event": "server_start", "schema_version": startup_schema, "identity": identity}
+            done = {**wire, "event": "request_done", "schema_version": terminal_schema,
+                    "request": {"client_identity": {"request_sha256": request["ninfer_request_id"]}},
+                    "result": {"prompt_tokens": self.server.prefill_tokens, "completion_tokens": 1,
+                               "prefix_cache_hit_tokens": 0}}
+            return "\n".join(map(json.dumps, (start, done)))
+
+        for startup_schema, terminal_schema, matching_identity, prompt, error in (
+            (35, 35, True, target, None),
+            (34, 34, True, target, "observed 34"),
+            (35, 34, True, target, "terminal log schema differs"),
+            (35, 35, False, target, "matching the runtime identity"),
+            (35, 35, True, 130048, None),
+            (35, 35, True, target + 1, None),
+        ):
+            with self.subTest(schema=startup_schema, terminal=terminal_schema, identity=matching_identity, prompt=prompt):
+                self.server.posts.clear()
+                self.server.deleted.clear()
+                self.server.prefill_tokens = prompt
+                passed = error is None and prompt == target
+                with mock.patch.object(profile, "run_cmd", side_effect=run_log):
+                    self.assertEqual(self.invoke(profile, "--log-cmd", "request-log", model=model), 0 if passed else 1)
+                receipt = json.loads(self.receipt.read_bytes())
+                self.assertEqual(receipt["gates"]["prefill_curve"]["prompt_tokens"], prompt)
+                if error is not None:
+                    self.assertIn(error, receipt["log_join_error"])
+                else:
+                    self.assertEqual(receipt["request_log_schema_version"], 35)
+                    self.assertEqual(receipt["gates"]["prefill_curve"]["context_size_passed"], passed)
+        with mock.patch.object(profile, "run_cmd", return_value=""):
+            self.assertEqual(self.invoke(profile, "--log-cmd", "empty-request-log", model=model), 1)
+        self.assertNotIn("request_log_schema_version", json.loads(self.receipt.read_bytes()))
 
     def profile_requests(self):
         prefill = {"model": MODEL, "messages": MESSAGES, "max_completion_tokens": 128,

@@ -1123,6 +1123,15 @@ def require_terminal_log_schema(record: Mapping[str, Any], start: Mapping[str, A
             raise AblationError("request terminal log schema differs from server_start")
 
 
+def require_no_numerical_failure(record: Mapping[str, Any]) -> None:
+    """A resumed request cannot erase a matched schema-35 numerical failure."""
+    version = record.get("schema_version")
+    if record.get("event") == "request_error" and type(version) is int and version == 35:
+        error = record.get("error")
+        if isinstance(error, dict) and error.get("code") == "numerical_failure":
+            raise AblationError("server log recorded numerical_failure for a matched trace request")
+
+
 def safe_configuration_section(
     start: Mapping[str, Any], section: str, schema_version: int
 ) -> dict[str, Any]:
@@ -1293,6 +1302,7 @@ def summarize_arm(
                 starts[instance] = record
             request_id = request_identity(record)
             if request_id is not None and request_id in wanted:
+                require_no_numerical_failure(record)
                 latest[request_id] = record
     missing = sorted(set(wanted) - set(latest))
     if missing:

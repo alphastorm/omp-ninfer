@@ -635,9 +635,22 @@ def validate_rtx5090_receipt_identity(manifest: dict[str, Any], receipt: dict[st
     identity = receipt.get("identity")
     long_context = uses_qwen4_long_context(runtime)
     if long_context:
+        from qualify_rtx5090_profile import near_ceiling_prompt_band
+
         require(receipt.get("status") == "passed" and isinstance(identity, dict)
                 and "config_sha256" in identity,
                 "long-context RTX 5090 requires a passing configuration-bound qualification receipt", errors)
+        schema = receipt.get("request_log_schema_version")
+        require(type(schema) is int and schema == QWEN4_LONG_CONTEXT_LOG_SCHEMA,
+                f"long-context RTX 5090 qualification must observe request log schema {QWEN4_LONG_CONTEXT_LOG_SCHEMA}",
+                errors)
+        lower, upper = near_ceiling_prompt_band(runtime["maximum_context_tokens"])
+        gates = receipt.get("gates")
+        prefill = gates.get("prefill_curve") if isinstance(gates, dict) else None
+        prompt = prefill.get("prompt_tokens") if isinstance(prefill, dict) and prefill.get("status") == "passed" else None
+        require(type(prompt) is int and lower <= prompt <= upper,
+                f"long-context RTX 5090 qualification requires {lower}..{upper} measured prompt tokens "
+                "in a passing prefill_curve gate", errors)
     # Receipts before v0.7.2 predate the recorded configuration identity.
     if not isinstance(identity, dict) or "config_sha256" not in identity:
         return
@@ -4934,8 +4947,8 @@ def validate(
         require(status in {"candidate", "ready"},
                 "release manifest is not installable", errors)
 
-    if ga_release(release) and (status in {"candidate", "ready"} or require_installable or require_ready
-                                or uses_qwen4_long_context(runtime)):
+    if uses_qwen4_long_context(runtime) or (ga_release(release) and
+            (status in {"candidate", "ready"} or require_installable or require_ready)):
         validate_launch_identity(manifest, profiles, manifest_path.parent / "qualification" / "rtx5090.json", errors)
     if status in {"candidate", "ready"} or require_installable or require_ready:
         if ga_release(release):
