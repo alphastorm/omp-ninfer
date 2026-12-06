@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from verify_release import argument_value, lane_template_errors, sha256_file
 
 def docker(*args: str, timeout: int = 90) -> str:
     result = subprocess.run(["docker", *args], stdin=subprocess.DEVNULL, capture_output=True,
-                            text=True, timeout=timeout)
+                            encoding="utf-8", timeout=timeout)
     if result.returncode:
         raise ValueError(f"Docker {args[0]} failed (exit {result.returncode}); inspect the local Docker host")
     return result.stdout.strip()
@@ -41,13 +42,21 @@ def bind(source: Path, target: str, readonly: bool = False) -> str:
     return f"type=bind,source={source},target={target}" + (",readonly" if readonly else "")
 
 
-def capture_command(args, lane, model, scratch, out, name):
+def private_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    pins.require(port not in {18088, 18089}, "capture cannot claim a production or documented route port")
+    return port
+
+
+def capture_command(args, lane, model, scratch, out, name, port):
     # Match the public route's memory limit (including no swap), GPU/CPU visibility, UID,
     # IPC, seccomp and tuning. Only the port, disposable bind sources and save flag differ.
     memory = f"{lane['container_memory_mib']}m"
     model_target = "/models/model.ninfer"
     return ("create", "--name", name, "--restart", "no", "--memory", memory, "--memory-swap", memory,
-            "--gpus", "all", "--network", "bridge", "--publish", "127.0.0.1::8080",
+            "--gpus", "all", "--network", "bridge", "--publish", f"127.0.0.1:{port}:8080",
             "--user", f"{os.geteuid()}:{os.getegid()}", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges=true", "--security-opt", f"seccomp={args.seccomp.resolve()}",
             "--ipc", "host", "--mount", bind(model, model_target, True),
@@ -118,13 +127,12 @@ def capture(args) -> dict:
             (scratch / label).mkdir(mode=0o700)
         export = scratch / "export"
         export.mkdir(mode=0o700)
-        container = docker(*capture_command(args, lane, model, scratch, export, f"ninfer-pin-capture-{uuid4().hex}"))
+        port = private_port()
+        container = docker(*capture_command(args, lane, model, scratch, export, f"ninfer-pin-capture-{uuid4().hex}", port))
         try:
             docker("start", container)
             published = docker("port", container, "8080/tcp")
-            pins.require(re.fullmatch(r"127\.0\.0\.1:[1-9][0-9]*", published)
-                         and published.rsplit(":", 1)[1] not in {"18088", "18089"},
-                         "capture must use a disposable loopback port")
+            pins.require(published == f"127.0.0.1:{port}", "capture did not bind its disposable loopback port")
             status = wait_for_capture(container, f"http://{published}/v1/ninfer/status", key, args.timeout)
             identity, runtime = status["identity"], status["runtime"]
             pins.require(all(identity.get(field) == value for field, value in {

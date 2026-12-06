@@ -257,7 +257,7 @@ class CaptureTests(unittest.TestCase):
                 if argv[0] == "create":
                     self.assertIn(args.image, argv)
                     self.assertEqual(argv[argv.index("--entrypoint") + 1], "/usr/local/bin/ninfer-serve")
-                    self.assertEqual(argv[argv.index("--publish") + 1], "127.0.0.1::8080")
+                    self.assertEqual(argv[argv.index("--publish") + 1], "127.0.0.1:29999:8080")
                     self.assertEqual(argv[argv.index("--memory") + 1], f"{lane['container_memory_mib']}m")
                     self.assertEqual(argv[argv.index("--memory-swap") + 1], argv[argv.index("--memory") + 1])
                     self.assertIn("type=bind,source=" + str(model) + ",target=/models/model.ninfer,readonly", argv)
@@ -286,7 +286,9 @@ class CaptureTests(unittest.TestCase):
                       "speculative": {"state": "captured", "costs_pinned": True, "calibrated": True,
                                       "on_refusal": "error", "expected_sha256": None, "loaded_sha256": None,
                                       "refusal_reason": None}}
-            with patch.object(capture, "docker", side_effect=engine), patch.object(capture, "status_at", return_value=served):
+            with (patch.object(capture, "docker", side_effect=engine),
+                  patch.object(capture, "status_at", return_value=served),
+                  patch.object(capture, "private_port", return_value=29999)):
                 receipt = capture.capture(args)
                 self.assertEqual(commands[-1], ("rm", "--force", "disposable-id"))
                 self.assertEqual({p.name for p in args.out.iterdir()}, {pins.TABLE_NAME, "capture.json"})
