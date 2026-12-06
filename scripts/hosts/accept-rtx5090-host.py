@@ -158,6 +158,15 @@ def main():
     logs = home / '.local/state/omp-ninfer'
     checkpoint_directory, _ = documented_host_names(a.release)
     checkpoints = home / '.local/share/omp-ninfer' / checkpoint_directory
+    def window_directories():
+        directories = [('logs', logs), ('checkpoints', checkpoints)]
+        manifest_path = clone / 'releases' / a.release / 'manifest.json'
+        if manifest_path.is_file() and 'spec_cost_table' in json.loads(manifest_path.read_bytes()):
+            sys.path.insert(0, str(clone / 'scripts'))
+            from runtime_spec_cost import staging_directory
+            directories.append(('spec-cost', staging_directory(checkpoints)))
+        return directories
+
     def candidate_model():
         manifest = json.loads((clone / 'releases' / a.release / 'manifest.json').read_text(encoding='utf-8'))
         _, name = documented_host_names(a.release, manifest['components']['model']['artifact_name'])
@@ -194,8 +203,17 @@ def main():
         assert health(18088)['status'] == 'ok'
         assert run(['git', '-C', checkout, 'status', '--porcelain']) == '', 'original checkout dirty'
         assert not subprocess.run(['docker', 'inspect', 'omp-ninfer-beta'], capture_output=True).returncode == 0, 'beta container already exists'
+        routes = window_directories()
+        for label, path in routes:
+            if label == 'spec-cost':
+                pin_source = path.resolve()
+                for mount in d['Mounts']:
+                    source = Path(mount['Source']).resolve()
+                    assert not (source.is_relative_to(pin_source) or pin_source.is_relative_to(source)), \
+                        'candidate pin directory overlaps an active production mount'
         directories = {}
-        for path in (key.parent, home / '.local/share/omp-ninfer', logs.parent.parent, logs.parent, logs, checkpoints):
+        for path in (key.parent, home / '.local/share/omp-ninfer', logs.parent.parent, logs.parent,
+                     *(path for _, path in routes)):
             try:
                 metadata = path.stat()
             except FileNotFoundError:
@@ -268,7 +286,7 @@ def main():
                            'restart': d['HostConfig']['RestartPolicy']['Name'], 'running': d['State']['Running'], 'mounts': d['Mounts'], 'checkpoint_mount_retained': sorted(d['Mounts'], key=lambda v: v['Destination']) == sorted(b['mounts'], key=lambda v: v['Destination'])})
             assert result['same_image'] and result['running'] and result['restart'] == 'unless-stopped' and result['health']['status'] == 'ok' and result['checkpoint_mount_retained'], 'production restoration proof failed'
             # Rename original directories back intact. New route state remains private.
-            for label, path in (('logs', logs), ('checkpoints', checkpoints)):
+            for label, path in window_directories():
                 original = root / ('original-' + label)
                 if original.exists():
                     if path.exists():
@@ -377,7 +395,7 @@ def main():
             save('watchdog.json', {'pid': process.pid, 'restore_deadline_epoch': b['restore_deadline_epoch']})
             try:
                 key.rename(root / 'original-api-key')
-                for label, path in (('logs', logs), ('checkpoints', checkpoints)):
+                for label, path in window_directories():
                     if b['directories'][str(path)]['exists']:
                         path.rename(root / ('original-' + label))
                     path.mkdir(mode=0o700, parents=True)
@@ -428,6 +446,8 @@ def main():
                     pass
                 time.sleep(2)
             assert health(18089)['status'] == 'ok'
+            logged('beta-restart-pin.log', [sys.executable, clone / 'scripts/runtime_spec_cost.py',
+                   'check-route', clone, 'http://127.0.0.1:18089/v1/ninfer/status', key], 30)
     else:
         linuxhome = root / 'linux-home'
         agent = linuxhome / '.omp/agent'

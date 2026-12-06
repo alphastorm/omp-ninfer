@@ -325,10 +325,14 @@ def main(argv=None):
     model_id = args.model_id
     context_window, concurrency = 131072, 1  # Serial synthetic rehearsal, not a shipping-policy claim.
     runtime_configuration = None
+    pinned_manifest = None
     if args.lane.startswith("rtx5090-") and not args.local_rehearsal:
         release = args.release or json.loads((ROOT / "compatibility.json").read_text(encoding="utf-8"))["product_release"]
         try:
             runtime_configuration = container_configuration(ROOT, release, args.lane)
+            manifest = json.loads((ROOT / "releases" / release / "manifest.json").read_bytes())
+            if "spec_cost_table" in manifest:
+                pinned_manifest = manifest
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.error(str(error))
         context_window, concurrency = runtime_configuration["max_context"], runtime_configuration["concurrency"]
@@ -387,6 +391,13 @@ def main(argv=None):
                     stub.start()
                 endpoint = f"http://127.0.0.1:{stub.port}/v1" if stub else args.endpoint
                 prepare_home(home, endpoint, key, model_id, context_window=context_window, concurrency=concurrency)
+                def check_pin(phase):
+                    if pinned_manifest:
+                        from runtime_spec_cost import release_status
+
+                        receipt.setdefault("spec_cost_table_observations", {})[phase] = release_status(
+                            pinned_manifest, endpoint.rstrip("/") + "/ninfer/status", args.key_file)
+
                 def lifecycle(action):
                     if stub:
                         getattr(stub, action)()
@@ -395,6 +406,9 @@ def main(argv=None):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.lifecycle_timeout)
                         if outcome.returncode:
                             raise RuntimeError(action + " hook failed; inspect owner-local logs")
+                        if action != "stop":
+                            check_pin(action)
+                check_pin("initial")
                 run_checks(args, home, lifecycle, receipt)
             finally:
                 if stub:

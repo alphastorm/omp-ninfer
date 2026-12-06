@@ -1508,6 +1508,7 @@ class AcceptanceFixtureCommandTests(unittest.TestCase):
             shutil.copy2(ROOT / "tests/acceptance_fixtures.py", root / "tests/acceptance_fixtures.py")
             shutil.copy2(ROOT / "scripts/collect_route_evidence.py", root / "scripts/collect_route_evidence.py")
             shutil.copy2(ROOT / "scripts/compose_route_acceptance.py", root / "scripts/compose_route_acceptance.py")
+            shutil.copy2(ROOT / "scripts/spec_cost_pins.py", root / "scripts/spec_cost_pins.py")
             shutil.copy2(ROOT / "scripts/review_ledger.py", root / "scripts/review_ledger.py")
             for name in ("test_review_ledger.py", "test_collect_route_evidence.py"):
                 shutil.copy2(ROOT / "tests" / name, root / "tests" / name)

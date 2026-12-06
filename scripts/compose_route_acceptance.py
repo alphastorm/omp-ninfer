@@ -79,6 +79,7 @@ from verify_release import (  # pyright: ignore[reportMissingImports]
     ContractError, component_provenance, provenance_claim_errors,
 )
 from release_io import atomic_write, atomic_write_json
+import spec_cost_pins as pins
 from rebind_release import RAW  # pyright: ignore[reportMissingImports]
 from compose_native_qualification import (
     first_release_rollback, native_probe_acceptance_errors, matches_native_configuration,
@@ -231,6 +232,10 @@ def current_addresses(lane: str) -> list[dict]:
 
 def check_live(profile: str, live: dict, manifest: dict) -> None:
     """The live run's own observations, never an exit status, decide a client receipt."""
+    try:
+        pins.require_observation(live, manifest.get("spec_cost_table", {}).get("table", {}).get("sha256"), profile)
+    except ValueError as error:
+        require(False, str(error))
     for key in LIVE_TRUE:
         value = live.get(key)
         require(value is True or (isinstance(value, int) and not isinstance(value, bool) and value >= 1),
@@ -608,7 +613,9 @@ def platform_receipt(release: str, as_of: str, profile: dict, evidence: dict,
         "source": {"repository": omp["upstream_repository"], "tag": omp["upstream_tag"],
                    "commit": omp["upstream_commit"], "tree": omp["upstream_tree"]},
         "client": dict(distribution),
-        "live_acceptance": public_observations(evidence["live_acceptance"]),
+        "live_acceptance": {**public_observations(evidence["live_acceptance"]),
+                            **({"spec_cost_table": evidence["live_acceptance"]["spec_cost_table"]}
+                               if "spec_cost_table" in manifest else {})},
         "checks": {
             "new_client_asset_and_binary_identity": "passed",
             "new_client_clean_install": "passed",
@@ -832,6 +839,12 @@ def main() -> int:
         raw = routes[lane].read_bytes()
         receipt = json.loads(raw)
         check_route(lane, receipt, candidate)
+        if lane == "rtx5090-macos-client":
+            try:
+                pins.require_observation(receipt, manifest.get("spec_cost_table", {}).get("table", {}).get("sha256"),
+                                         "documented RTX 5090 restart")
+            except ValueError as error:
+                require(False, str(error))
         if lane in waived:
             waiver = load(ROOT / waived[lane]["founder_waiver"]["repository_path"])
             require(waiver["evidence_sha256"]["documented-route.json"] == sha256(raw),

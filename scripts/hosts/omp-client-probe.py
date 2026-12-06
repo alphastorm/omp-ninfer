@@ -218,6 +218,11 @@ def main():
             authority = json.loads(comp.read_text(encoding="utf-8"))
             expected = json.loads(Path(a.expected_runtime).read_text(encoding="utf-8")) if a.expected_runtime else next(p["runtime"] for p in authority["profiles"] if p["id"] == a.profile)
             identity = runtime_identity(status, expected)
+            from spec_cost_pins import observe
+
+            manifest = clone / "releases" / a.release / "manifest.json"
+            pin = json.loads(manifest.read_bytes()).get("spec_cost_table") if manifest.is_file() else None
+            pin_outcome = observe(status.get("speculative"), pin["table"]["sha256"] if pin else None)
             receipt["runtime_identity_observed"] = identity
             (out / "marker.txt").write_text(MARKER + "\n", encoding="utf-8")
             base = ["-p", "--auto-approve", "--mode", "json", "--model", a.model, "--max-time", "180s"]
@@ -230,6 +235,8 @@ def main():
             live_ok(continuation)
             assert continuation["final_text"] == NONCE, "continuation did not return exact nonce"
             live = receipt["live_acceptance"]
+            if pin:
+                live["spec_cost_table"] = pin_outcome
             live.update({"omp_version": receipt.get("omp_version", ""), "event_counts": tool["event_counts"],
                 "typed_read_tool_calls": tool["typed_read_tool_calls"], "linked_tool_results": tool["linked_tool_results"],
                 "tool_result_marker": tool["tool_result_marker"], "exact_visible_final_answer": tool["final_text"] == MARKER,
