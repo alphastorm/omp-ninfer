@@ -215,6 +215,22 @@ class ReleasePinTests(unittest.TestCase):
         verify.validate_rtx5090_receipt_identity(self.manifest, receipt, errors)
         self.assertTrue(any("restart: spec cost table must be strictly loaded" in line for line in errors))
 
+    def test_production_serves_when_table_is_unavailable_and_calibration_has_no_fit(self):
+        digest = pins.sha256(RAW)
+        outcome = {"state": "degraded", "on_refusal": "adaptive", "expected_sha256": digest,
+                   "loaded_sha256": None, "refusal_reason": "table_unavailable", "costs_pinned": False}
+        # ninfer v2 status: a refused import may run ordinary adaptive calibration without a fit.
+        status = {**outcome, "backend": "dflash2", "length_policy": "adaptive", "draft_window": 7,
+                  "calibrated": False, "calibration_anchors": 0, "calibration_contexts": 0,
+                  "calibration_seconds": 0.0, "target_widths": [1, 4, 8]}
+        self.assertEqual(pins.observe(status, digest, "adaptive"), outcome)
+        with self.assertRaisesRegex(ValueError, "error startup"):
+            pins.observe({**status, "on_refusal": "error"}, digest)
+        with self.assertRaisesRegex(ValueError, "adaptive startup"):
+            pins.observe({**status, "refusal_reason": "internal_error"}, digest, "adaptive")
+        with self.assertRaisesRegex(SystemExit, "strictly loaded"):
+            check_live("windows-docker-local", {"spec_cost_table": outcome}, self.manifest)
+
     @unittest.skipUnless(hasattr(os, "geteuid"), "runtime host staging uses POSIX ownership")
     def test_dedicated_bind_never_substitutes_cached_bytes_for_missing_pin(self):
         digest = pins.sha256(RAW)
@@ -225,10 +241,22 @@ class ReleasePinTests(unittest.TestCase):
         pin = pins.release_pin(self.root, self.manifest, production_install=True)
         self.assertEqual(runtime.stage_table(pin, base, [], "adaptive"), source)
         self.assertEqual(list(source.iterdir()), [])
+        # Entrypoint from the CUDA 13.1 runtime's docker image inspect Config; a
+        # container inherits it while the launcher replaces the image's default Cmd.
+        config = {"Entrypoint": ["/opt/nvidia/nvidia_entrypoint.sh"],
+                  "Cmd": ["/usr/local/bin/ninfer-serve", "/models/model.ninfer",
+                          *runtime.pin_arguments(digest, "adaptive")]}
         inspected = {"Mounts": [{"Destination": pins.MOUNT_TARGET, "Source": str(source),
                                  "Type": "bind", "RW": False}],
-                     "Config": {"Cmd": ["/usr/local/bin/ninfer-serve", *runtime.pin_arguments(digest, "adaptive")]}}
+                     "Config": config}
         runtime.verify_mount(inspected, source, digest, "adaptive")
+        for unexpected in (None, [], ["/bin/sh"], ["/opt/nvidia/nvidia_entrypoint.sh", "/bin/sh"]):
+            with self.subTest(entrypoint=unexpected), patch.dict(config, Entrypoint=unexpected):
+                with self.assertRaisesRegex(ValueError, "entrypoint differs"):
+                    runtime.verify_mount(inspected, source, digest, "adaptive")
+        with patch.dict(config, Cmd=["/bin/sh", *config["Cmd"][1:]]):
+            with self.assertRaisesRegex(ValueError, "server command"):
+                runtime.verify_mount(inspected, source, digest, "adaptive")
         inspected["Mounts"][0]["RW"] = True
         with self.assertRaisesRegex(ValueError, "read-only"):
             runtime.verify_mount(inspected, source, digest, "adaptive")
@@ -255,8 +283,9 @@ class CaptureTests(unittest.TestCase):
             def engine(*argv, **_):
                 commands.append(argv)
                 if argv[0] == "create":
-                    self.assertIn(args.image, argv)
-                    self.assertEqual(argv[argv.index("--entrypoint") + 1], "/usr/local/bin/ninfer-serve")
+                    self.assertNotIn("--entrypoint", argv)
+                    self.assertEqual(argv[argv.index(args.image) + 1:][:2],
+                                     ("/usr/local/bin/ninfer-serve", "/models/model.ninfer"))
                     self.assertEqual(argv[argv.index("--publish") + 1], "127.0.0.1:29999:8080")
                     self.assertEqual(argv[argv.index("--memory") + 1], f"{lane['container_memory_mib']}m")
                     self.assertEqual(argv[argv.index("--memory-swap") + 1], argv[argv.index("--memory") + 1])

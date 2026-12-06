@@ -80,9 +80,13 @@ def verify_mount(inspected: dict, source: Path, digest: str, policy: str) -> Non
     pins.require(len(mounts) == 1 and mounts[0]["Type"] == "bind" and mounts[0]["RW"] is False
                  and os.path.samefile(mounts[0]["Source"], source),
                  "NInfer spec cost mount differs from the dedicated read-only directory")
-    command = inspected["Config"]["Cmd"]
+    config = inspected["Config"]
+    # The published runtime inherits the CUDA base entrypoint and supplies serve as Cmd.
+    pins.require(config.get("Entrypoint") == ["/opt/nvidia/nvidia_entrypoint.sh"],
+                 "NInfer container entrypoint differs from the CUDA runtime image")
+    command = config["Cmd"]
     options = pin_arguments(digest, policy)
-    pins.require(not inspected["Config"].get("Entrypoint") and command[0] == "/usr/local/bin/ninfer-serve"
+    pins.require(command and command[0] == "/usr/local/bin/ninfer-serve"
                  and all(command.count(flag) == 1 and command[command.index(flag) + 1] == value
                          for flag, value in zip(options[::2], options[1::2]))
                  and not any(arg.split("=", 1)[0] in pins.TABLE_FLAGS - set(options[::2])
@@ -100,6 +104,7 @@ def main() -> int:
     inspect = subs.add_parser("inspect")
     check = subs.add_parser("check-route")
     check.add_argument("root", type=Path)
+    check.add_argument("--release")
     check.add_argument("endpoint")
     check.add_argument("key", type=Path)
     for sub in (verify, stage):
@@ -123,7 +128,7 @@ def main() -> int:
         if args.command == "check-route":
             from verify_release import resolve_product_release
 
-            release = resolve_product_release(root, None)
+            release = resolve_product_release(root, args.release)
             manifest = load_json(root / "releases" / release / "manifest.json")
             if (outcome := release_status(manifest, args.endpoint, args.key)) is not None:
                 print(json.dumps(outcome, sort_keys=True))

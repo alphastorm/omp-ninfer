@@ -158,11 +158,20 @@ def main():
     logs = home / '.local/state/omp-ninfer'
     checkpoint_directory, _ = documented_host_names(a.release)
     checkpoints = home / '.local/share/omp-ninfer' / checkpoint_directory
+    def pin_helper():
+        manifest_path = clone / 'releases' / a.release / 'manifest.json'
+        if not manifest_path.is_file() or 'spec_cost_table' not in json.loads(manifest_path.read_bytes()):
+            return None
+        scripts = clone / 'scripts'
+        for name in ('runtime_spec_cost.py', 'spec_cost_pins.py'):
+            if not (scripts / name).is_file():
+                raise ValueError(f'candidate release requests a spec cost table, but its checkout lacks scripts/{name}')
+        return scripts / 'runtime_spec_cost.py'
+
     def window_directories():
         directories = [('logs', logs), ('checkpoints', checkpoints)]
-        manifest_path = clone / 'releases' / a.release / 'manifest.json'
-        if manifest_path.is_file() and 'spec_cost_table' in json.loads(manifest_path.read_bytes()):
-            sys.path.insert(0, str(clone / 'scripts'))
+        if (helper := pin_helper()) is not None:
+            sys.path.insert(0, str(helper.parent))
             from runtime_spec_cost import staging_directory
             directories.append(('spec-cost', staging_directory(checkpoints)))
         return directories
@@ -436,6 +445,7 @@ def main():
         save('runtime-observed.json', {'timestamp': now(), 'configured_image': d['Config']['Image'], 'repo_digests': image['RepoDigests'], 'image_id': d['Image'], 'binary_sha256': binary, 'served': status})
     elif a.action in ('beta-start', 'beta-stop'):
         require_open_window()
+        helper = pin_helper() if a.action == 'beta-start' else None
         run(['docker', 'start' if a.action == 'beta-start' else 'stop', 'omp-ninfer-beta'], 150)
         if a.action == 'beta-start':
             for _ in range(150):
@@ -446,8 +456,9 @@ def main():
                     pass
                 time.sleep(2)
             assert health(18089)['status'] == 'ok'
-            logged('beta-restart-pin.log', [sys.executable, clone / 'scripts/runtime_spec_cost.py',
-                   'check-route', clone, 'http://127.0.0.1:18089/v1/ninfer/status', key], 30)
+            if helper is not None:
+                logged('beta-restart-pin.log', [sys.executable, helper, 'check-route', '--release', a.release,
+                       clone, 'http://127.0.0.1:18089/v1/ninfer/status', key], 30)
     else:
         linuxhome = root / 'linux-home'
         agent = linuxhome / '.omp/agent'

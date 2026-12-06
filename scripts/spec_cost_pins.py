@@ -108,8 +108,8 @@ def observe(value, expected: str | None, policy: str = "error", *, capture: bool
         valid = (state == "loaded" and pinned is True and loaded == expected and reason is None
                  and value.get("calibrated") is False)
         if policy == "adaptive" and state == "degraded":
-            valid = (pinned is False and loaded is None and isinstance(reason, str) and reason in REFUSALS
-                     and value.get("calibrated") is True)
+            # A healthy adaptive startup may exhaust its budget without finding timing anchors.
+            valid = pinned is False and loaded is None and isinstance(reason, str) and reason in REFUSALS
     require(request_ok and valid, f"authenticated spec cost table did not satisfy {policy} startup")
     return outcome
 

@@ -210,6 +210,11 @@ def main():
                 "errors": result["errors"], "endpoint": a.endpoint, "method": "configured route unavailable; no provider configuration changes"}
         else:
             assert a.key_file, "live phase requires --key-file"
+            manifest_path = clone / "releases" / a.release / "manifest.json"
+            manifest = json.loads(manifest_path.read_bytes()) if manifest_path.is_file() else {}
+            pinned = "spec_cost_table" in manifest
+            if pinned and not (clone / "scripts" / "spec_cost_pins.py").is_file():
+                raise ValueError("candidate release requests a spec cost table, but its checkout lacks scripts/spec_cost_pins.py")
             key = Path(a.key_file).read_text(encoding="utf-8").strip()
             request = urllib.request.Request(a.endpoint.rstrip("/") + "/ninfer/status", headers={"Authorization": "Bearer " + key})
             with urllib.request.urlopen(request, timeout=15) as response:
@@ -218,11 +223,19 @@ def main():
             authority = json.loads(comp.read_text(encoding="utf-8"))
             expected = json.loads(Path(a.expected_runtime).read_text(encoding="utf-8")) if a.expected_runtime else next(p["runtime"] for p in authority["profiles"] if p["id"] == a.profile)
             identity = runtime_identity(status, expected)
-            from spec_cost_pins import observe
+            speculative = status.get("speculative")
+            pin_outcome = None
+            if pinned:
+                from spec_cost_pins import observe
 
-            manifest = clone / "releases" / a.release / "manifest.json"
-            pin = json.loads(manifest.read_bytes()).get("spec_cost_table") if manifest.is_file() else None
-            pin_outcome = observe(status.get("speculative"), pin["table"]["sha256"] if pin else None)
+                pin_outcome = observe(speculative, manifest["spec_cost_table"]["table"]["sha256"])
+            elif speculative is not None and not (
+                isinstance(speculative, dict) and speculative.get("state") == "unpinned"
+                and speculative.get("on_refusal") == "error" and speculative.get("costs_pinned") is False
+                and all(field in speculative and speculative[field] is None
+                        for field in ("expected_sha256", "loaded_sha256", "refusal_reason"))
+            ):
+                raise ValueError("authenticated status reported an unsolicited spec cost table outcome")
             receipt["runtime_identity_observed"] = identity
             (out / "marker.txt").write_text(MARKER + "\n", encoding="utf-8")
             base = ["-p", "--auto-approve", "--mode", "json", "--model", a.model, "--max-time", "180s"]
@@ -235,7 +248,7 @@ def main():
             live_ok(continuation)
             assert continuation["final_text"] == NONCE, "continuation did not return exact nonce"
             live = receipt["live_acceptance"]
-            if pin:
+            if pin_outcome is not None:
                 live["spec_cost_table"] = pin_outcome
             live.update({"omp_version": receipt.get("omp_version", ""), "event_counts": tool["event_counts"],
                 "typed_read_tool_calls": tool["typed_read_tool_calls"], "linked_tool_results": tool["linked_tool_results"],

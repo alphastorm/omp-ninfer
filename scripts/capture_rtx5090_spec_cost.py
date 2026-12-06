@@ -53,6 +53,7 @@ def private_port() -> int:
 def capture_command(args, lane, model, scratch, out, name, port):
     # Match the public route's memory limit (including no swap), GPU/CPU visibility, UID,
     # IPC, seccomp and tuning. Only the port, disposable bind sources and save flag differ.
+    # Inherit the CUDA runtime entrypoint, just as the release launcher does.
     memory = f"{lane['container_memory_mib']}m"
     model_target = "/models/model.ninfer"
     return ("create", "--name", name, "--restart", "no", "--memory", memory, "--memory-swap", memory,
@@ -63,7 +64,7 @@ def capture_command(args, lane, model, scratch, out, name, port):
             "--mount", bind(scratch / "key", "/run/secrets/ninfer_api_key", True),
             "--mount", bind(scratch / "logs", "/logs"),
             "--mount", bind(scratch / "checkpoints", pins.CHECKPOINT_MOUNT),
-            "--mount", bind(out, "/capture"), "--entrypoint", "/usr/local/bin/ninfer-serve", args.image, model_target,
+            "--mount", bind(out, "/capture"), args.image, "/usr/local/bin/ninfer-serve", model_target,
             "--host", "0.0.0.0", "--port", "8080", "--model-id", lane["public_model_id"],
             "--deployment-profile", f"qwen4-5090-{args.release}", "--binary-sha256", args.binary_sha256,
             "--artifact-sha256", lane["model"]["artifact_sha256"], "--api-key-file", "/run/secrets/ninfer_api_key",
